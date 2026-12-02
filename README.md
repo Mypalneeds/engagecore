@@ -14,7 +14,8 @@ Data access uses the Supabase client only (no ORM), always under Row Level Secur
 1. Create a free project at [supabase.com](https://supabase.com).
 2. Apply the database migrations in order: open **SQL Editor** in the Supabase dashboard, paste
    `supabase/migrations/20261202000100_foundation.sql` and run it, then do the same with
-   `supabase/migrations/20261202000200_platform.sql` (it also creates the private `evidence` storage bucket).
+   `supabase/migrations/20261202000200_platform.sql` (it also creates the private `evidence` storage bucket), then
+   `supabase/migrations/20261202000300_invite_links.sql`.
    (Or, with the Supabase CLI: `npx supabase link --project-ref <ref>` then `npx supabase db push`.)
 3. In **Authentication → URL Configuration**, set the Site URL (e.g. `http://localhost:3000`) and add
    `http://localhost:3000/auth/callback` (plus your Vercel URL's `/auth/callback`) to the redirect URLs.
@@ -74,8 +75,10 @@ docs/brand-guidelines.md
 
 ### How people join and take part
 
-1. An owner or admin opens **Team** and creates invite links (one at a time or by CSV). Links look like
-   `/join/<token>`, are single-use, expire, and can be locked to an email. Share them however you like; no email service is needed.
+1. An owner or admin opens **Team** and creates invite links (`/join/<token>`); no email service is needed.
+   - **Public link:** one link for many people, always joins as Employee, with optional use limit and expiry.
+   - **Private link:** one person, single use. Admin, marketing manager and reviewer invites must be locked to an email.
+   - **CSV import** creates private links in bulk. Existing members can be promoted from the Members list.
 2. The employee signs up through the link, adds their social usernames under **Social accounts**, and an admin verifies them.
 3. A marketing manager creates a **campaign**, adds the posts to engage with and a **challenge** per activity (like, comment, share…)
    with points, adds rewards, and publishes it.

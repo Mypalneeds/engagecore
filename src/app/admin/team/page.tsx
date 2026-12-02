@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { FileUp, Link2, Trash2 } from "lucide-react";
+import { FileUp, Globe, Lock, Trash2 } from "lucide-react";
 
 import { ActionForm, Submit } from "@/components/common/action-form";
 import { EmptyState, Field, Initials } from "@/components/common/bits";
@@ -18,7 +18,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { Department, Invitation, OrgRole, TeamMember } from "@/types/database";
 
 import { addDepartment, deleteDepartment, importMembers, revokeInvitation, updateMember } from "./actions";
-import { InviteForm } from "./invite-form";
+import { InviteForm, PublicInviteForm } from "./invite-form";
 
 export const metadata: Metadata = { title: "Team" };
 
@@ -36,7 +36,10 @@ export default async function TeamPage() {
     supabase.from("departments").select("*").eq("organisation_id", ctx.orgId).order("name"),
   ]);
   const team = (teamRes.data ?? []) as TeamMember[];
-  const invitations = (invRes.data ?? []) as Invitation[];
+  const allInvites = (invRes.data ?? []) as Invitation[];
+  const now = Date.now();
+  const publicLinks = allInvites.filter((i) => i.is_public && new Date(i.expires_at).getTime() > now);
+  const invitations = allInvites.filter((i) => !i.is_public);
   const departments = (deptRes.data ?? []) as Department[];
   const deptOptions = departments.map((d) => ({ value: d.id, label: d.name }));
   const roleOptions = (Object.keys(ROLE_LABELS) as OrgRole[])
@@ -50,17 +53,56 @@ export default async function TeamPage() {
     <>
       <PageHeader
         title="Team"
-        description={`${team.filter((m) => m.status === "active").length} active members · ${invitations.length} pending invitations`}
+        description={`${team.filter((m) => m.status === "active").length} active members · ${invitations.length} pending invitations · ${publicLinks.length} public links`}
       />
 
       <div className="grid gap-6 xl:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Link2 className="text-primary size-4" /> Invite someone
+              <Globe className="text-primary size-4" /> Public invite link
             </CardTitle>
             <CardDescription>
-              Create a personal link and share it by WhatsApp, email or chat. They set their own password.
+              One link for many people. Post it in your staff WhatsApp group or intranet: anyone who opens it can sign up and
+              join as an <strong>Employee</strong>. Revoke it any time.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-5">
+            <PublicInviteForm departments={deptOptions} />
+            {publicLinks.length ? (
+              <ul className="divide-y border-t pt-2">
+                {publicLinks.map((inv) => (
+                  <li key={inv.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-medium">
+                        {inv.uses} joined{inv.max_uses ? ` of ${inv.max_uses}` : ""}
+                        {inv.max_uses && inv.uses >= inv.max_uses ? <Badge variant="warning" className="ml-2">Full</Badge> : null}
+                      </p>
+                      <p className="text-muted-foreground text-xs">
+                        {[inv.department_id ? deptName.get(inv.department_id) : null, `expires ${formatDate(inv.expires_at)}`].filter(Boolean).join(" · ")}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <CopyButton value={`${base}/join/${inv.token}`} />
+                      <ActionForm action={revokeInvitation} hidden={{ id: inv.id }} inlineMessage>
+                        <Submit variant="ghost" size="sm">Revoke</Submit>
+                      </ActionForm>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Lock className="text-primary size-4" /> Private invite
+            </CardTitle>
+            <CardDescription>
+              A personal link for one person that works once. Use this to add <strong>admins</strong>, marketing managers and
+              reviewers: those links only work for the email you enter.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -101,8 +143,8 @@ export default async function TeamPage() {
 
       <Card className="mt-6">
         <CardHeader>
-          <CardTitle>Pending invitations</CardTitle>
-          <CardDescription>Links stay valid for 30 days or until used.</CardDescription>
+          <CardTitle>Pending private invitations</CardTitle>
+          <CardDescription>Each link works once and stays valid for 30 days.</CardDescription>
         </CardHeader>
         <CardContent>
           {invitations.length === 0 ? (

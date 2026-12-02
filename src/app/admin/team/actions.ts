@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { parseCsv } from "@/lib/csv";
 import { publicEnv } from "@/lib/env";
 import { actionContext } from "@/lib/server/org";
-import { dbMessage, fail, ok, optStr, str, uuid, type ActionState } from "@/lib/server/action";
+import { dbMessage, fail, int, ok, optStr, str, uuid, type ActionState } from "@/lib/server/action";
 import type { OrgRole } from "@/types/database";
 
 const ROLES: OrgRole[] = ["owner", "admin", "marketing_manager", "reviewer", "employee"];
@@ -19,9 +19,10 @@ export async function inviteMember(_prev: ActionState, formData: FormData): Prom
   const ctx = await actionContext("members.manage");
   if (!ctx) return fail("You don't have permission to invite people.");
   const email = optStr(formData, "email")?.toLowerCase() ?? null;
-  if (email && !EMAIL.test(email)) return fail("Enter a valid email address, or leave it blank for an open link.");
+  if (email && !EMAIL.test(email)) return fail("Enter a valid email address.");
   const role = (str(formData, "role") || "employee") as OrgRole;
   if (!ROLES.includes(role)) return fail("Choose a role.");
+  if (role !== "employee" && !email) return fail("Add their email. Admin and manager invites only work for that email address.");
 
   const { data, error } = await ctx.supabase.rpc("create_invitations", {
     p_org: ctx.orgId,
@@ -41,6 +42,26 @@ export async function inviteMember(_prev: ActionState, formData: FormData): Prom
   if (!created.length) return fail("That person is already a member of your organisation.");
   revalidatePath("/admin/team");
   return ok("Invitation created. Copy the link below and send it to them.", { link: inviteUrl(created[0].token) });
+}
+
+export async function createPublicInvite(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await actionContext("members.manage");
+  if (!ctx) return fail("You don't have permission to invite people.");
+  const days = int(formData, "days", 30);
+  const maxUsesRaw = str(formData, "max_uses");
+  const maxUses = maxUsesRaw === "" ? null : Number.parseInt(maxUsesRaw, 10);
+  if (maxUses !== null && (!Number.isFinite(maxUses) || maxUses < 1 || maxUses > 10000)) return fail("Use limit must be between 1 and 10,000, or blank for no limit.");
+  const { data, error } = await ctx.supabase.rpc("create_public_invite", {
+    p_org: ctx.orgId,
+    p_department: uuid(formData, "department_id"),
+    p_days: days,
+    p_max_uses: maxUses,
+  });
+  if (error) return fail(dbMessage(error));
+  revalidatePath("/admin/team");
+  return ok("Public link created. Anyone with it can join as an employee until it expires or you revoke it.", {
+    link: inviteUrl((data as { token: string }).token),
+  });
 }
 
 export async function importMembers(_prev: ActionState, formData: FormData): Promise<ActionState> {
@@ -74,6 +95,10 @@ export async function importMembers(_prev: ActionState, formData: FormData): Pro
     }
     const roleRaw = get(iRole).toLowerCase().replace(/\s+/g, "_");
     const role = (ROLES as string[]).includes(roleRaw) && roleRaw !== "owner" ? roleRaw : "employee";
+    if (role !== "employee" && !email) {
+      problems.push(`row ${n + 2}: ${role.replace("_", " ")} needs an email`);
+      continue;
+    }
     invites.push({
       full_name: get(iName) || null,
       email: email || null,

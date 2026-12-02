@@ -66,6 +66,9 @@ export type Invitation = {
   employee_code: string | null;
   job_title: string | null;
   status: InvitationStatus;
+  is_public: boolean;
+  max_uses: number | null;
+  uses: number;
   expires_at: string;
   accepted_at: string | null;
   created_at: string;
