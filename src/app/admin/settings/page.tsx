@@ -76,6 +76,15 @@ export default async function SettingsPage() {
                 <Field label="AI match threshold (%)" name="ai_match_threshold" type="number" min={50} max={100} defaultValue={org.ai_match_threshold} hint="At or above this confidence, a fully matching screenshot is “AI matched”." />
                 <Field label="Review threshold (%)" name="ai_review_threshold" type="number" min={0} max={100} defaultValue={org.ai_review_threshold} hint="Below this, the submission is flagged as low confidence for reviewers." />
               </div>
+              <Field
+                label="Points for opening a post link"
+                name="click_points"
+                type="number"
+                min={0}
+                max={100}
+                defaultValue={org.click_points ?? 5}
+                hint="Awarded automatically the first time an employee opens each campaign post from EngageCore. Set 0 to turn off."
+              />
               <div>
                 <Label className="mb-2 block">Default points per activity</Label>
                 <p className="text-muted-foreground mb-3 text-xs">Pre-filled when you add a challenge. Each challenge can still set its own value.</p>

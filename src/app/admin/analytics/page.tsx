@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { BadgeCheck, Coins, Download, Sparkles, Users } from "lucide-react";
+import { BadgeCheck, Coins, Download, MousePointerClick, Sparkles, Users } from "lucide-react";
 
 import { CampaignBadge, EmptyState, StatTile, Table, Td, Th } from "@/components/common/bits";
 import { PageHeader } from "@/components/dashboard/app-shell";
@@ -25,12 +25,20 @@ const pct = (n: number, d: number) => (d > 0 ? `${Math.round((n / d) * 100)}%` :
 export default async function AnalyticsPage() {
   const ctx = await orgContext("admin", "submissions.review");
   const supabase = await createClient();
-  const [{ data: totals }, { data: depts }, { data: campaigns }, { data: subs }] = await Promise.all([
+  const [{ data: totals }, { data: depts }, { data: campaigns }, { data: subs }, { data: clickData }, { data: clickUsers }] = await Promise.all([
     supabase.rpc("get_org_analytics", { p_org: ctx.orgId }),
     supabase.rpc("get_department_leaderboard", { p_org: ctx.orgId }),
     supabase.from("campaigns").select("id, title, status, starts_at, ends_at").eq("organisation_id", ctx.orgId).neq("status", "draft").order("starts_at", { ascending: false }),
     supabase.from("submissions").select("campaign_id, user_id, status, platform, activity, points_awarded").eq("organisation_id", ctx.orgId).limit(20000),
+    supabase.rpc("get_click_stats", { p_org: ctx.orgId }),
+    supabase.from("post_clicks").select("user_id").eq("organisation_id", ctx.orgId).limit(50000),
   ]);
+  type ClickRow = { post_id: string; campaign_id: string; platform: SocialPlatform; title: string | null; url: string; clicks: number; clickers: number };
+  const clickRows = (clickData ?? []) as ClickRow[];
+  const totalClicks = clickRows.reduce((a, r) => a + Number(r.clicks), 0);
+  const uniqueClickers = new Set(((clickUsers ?? []) as { user_id: string }[]).map((r) => r.user_id)).size;
+  const clicksByCampaign = new Map<string, number>();
+  for (const r of clickRows) clicksByCampaign.set(r.campaign_id, (clicksByCampaign.get(r.campaign_id) ?? 0) + Number(r.clicks));
   const a = (totals ?? {}) as Partial<Analytics>;
   const n = (k: keyof Analytics) => Number(a[k] ?? 0);
   const rows = (subs ?? []) as SubRow[];
@@ -54,6 +62,7 @@ export default async function AnalyticsPage() {
   const maxPlatform = Math.max(1, ...byPlatform.values());
   const maxActivity = Math.max(1, ...byActivity.values());
   const exportsAllowed = can(ctx.role, "organisation.manage");
+  const campaignTitles = new Map(((campaigns ?? []) as { id: string; title: string }[]).map((c) => [c.id, c.title]));
 
   return (
     <>
@@ -64,6 +73,9 @@ export default async function AnalyticsPage() {
           <div className="flex flex-wrap gap-2">
             <Button asChild variant="outline" size="sm">
               <a download href="/admin/export/submissions"><Download aria-hidden /> Submissions CSV</a>
+            </Button>
+            <Button asChild variant="outline" size="sm">
+              <a download href="/admin/export/clicks"><Download aria-hidden /> Clicks CSV</a>
             </Button>
             <Button asChild variant="outline" size="sm">
               <a download href="/admin/export/leaderboard"><Download aria-hidden /> Leaderboard CSV</a>
@@ -77,7 +89,8 @@ export default async function AnalyticsPage() {
         }
       />
 
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        <StatTile label="Link clicks" value={totalClicks.toLocaleString()} hint={`${uniqueClickers} people opened campaign posts`} icon={MousePointerClick} tone="blue" />
         <StatTile label="Participation rate" value={pct(n("participants"), n("employees"))} hint={`${n("participants")} of ${n("employees")} members have submitted`} icon={Users} tone="blue" />
         <StatTile label="Approved submissions" value={n("approved")} hint={`${pct(n("approved"), n("submissions"))} of ${n("submissions")} submitted`} icon={BadgeCheck} tone="green" />
         <StatTile label="AI matched" value={n("ai_matched")} hint={`${n("pending")} waiting · ${n("rejected")} rejected`} icon={Sparkles} tone="orange" />
@@ -102,6 +115,38 @@ export default async function AnalyticsPage() {
           </CardContent>
         </Card>
       </div>
+
+      <Card className="mb-6">
+        <CardHeader>
+          <CardTitle>Post link clicks</CardTitle>
+          <CardDescription>How many times each post was opened from EngageCore, and by how many people.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {clickRows.length === 0 ? (
+            <p className="text-muted-foreground text-sm">No posts yet.</p>
+          ) : (
+            <Table minWidth={560}>
+              <thead>
+                <tr><Th>Post</Th><Th>Campaign</Th><Th className="text-right">Clicks</Th><Th className="text-right">People</Th></tr>
+              </thead>
+              <tbody>
+                {clickRows.slice(0, 15).map((r) => (
+                  <tr key={r.post_id}>
+                    <Td>
+                      <a href={r.url} target="_blank" rel="noopener noreferrer" className="font-medium hover:underline">
+                        {PLATFORM_LABELS[r.platform]}{r.title ? ` · ${r.title}` : ""}
+                      </a>
+                    </Td>
+                    <Td className="text-muted-foreground">{campaignTitles.get(r.campaign_id) ?? "Draft campaign"}</Td>
+                    <Td className="text-right font-semibold">{Number(r.clicks).toLocaleString()}</Td>
+                    <Td className="text-right">{Number(r.clickers)}</Td>
+                  </tr>
+                ))}
+              </tbody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
 
       <Card className="mb-6">
         <CardHeader>
@@ -143,7 +188,7 @@ export default async function AnalyticsPage() {
           ) : (
             <Table minWidth={720}>
               <thead>
-                <tr><Th>Campaign</Th><Th>Status</Th><Th>Participants</Th><Th>Submissions</Th><Th>Approval rate</Th><Th className="text-right">Points</Th><Th /></tr>
+                <tr><Th>Campaign</Th><Th>Status</Th><Th>Clicks</Th><Th>Participants</Th><Th>Submissions</Th><Th>Approval rate</Th><Th className="text-right">Points</Th><Th /></tr>
               </thead>
               <tbody>
                 {(campaigns as Pick<Campaign, "id" | "title" | "status">[]).map((c) => {
@@ -152,6 +197,7 @@ export default async function AnalyticsPage() {
                     <tr key={c.id}>
                       <Td className="font-medium"><a href={`/admin/campaigns/${c.id}`} className="hover:underline">{c.title}</a></Td>
                       <Td><CampaignBadge status={c.status as CampaignStatus} /></Td>
+                      <Td>{(clicksByCampaign.get(c.id) ?? 0).toLocaleString()}</Td>
                       <Td>{s?.people.size ?? 0}</Td>
                       <Td>{s?.subs ?? 0}</Td>
                       <Td>{pct(s?.approved ?? 0, s?.subs ?? 0)}</Td>

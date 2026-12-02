@@ -290,7 +290,7 @@ function PhotoFrame({ src, alt }: { src: string; alt: string }) {
 const SMALL_FEATURES = [
   { icon: Link2, title: "Public and private invites", body: "One link for the whole team, or personal links locked to an email for admins." },
   { icon: Users, title: "Departments and roles", body: "Owners, admins, marketing managers, reviewers and employees, each with the right access." },
-  { icon: BarChart3, title: "Analytics", body: "Participation rate, approvals, and points by platform, activity and department." },
+  { icon: BarChart3, title: "Analytics and link clicks", body: "Clicks on every post, participation rate, approvals, and points by platform, activity and department." },
   { icon: FileSpreadsheet, title: "CSV import and export", body: "Import your staff list, and export submissions, points and leaderboards." },
   { icon: Bell, title: "Notifications", body: "Employees hear about new campaigns and approvals. Admins hear about new members." },
   { icon: Lock, title: "Private by design", body: "Screenshots stay inside your organisation. No social media passwords, ever." },
@@ -319,7 +319,7 @@ export function Features() {
         <FeatureRow
           eyebrow="Recognition"
           title="Leaderboards and rewards that feel fair"
-          body="Points come only from approved submissions and are recorded in a ledger that can't be edited. Winners are calculated from the leaderboard, and you track payment when it's done."
+          body="Points come from approved submissions and tracked post clicks, and are recorded in a ledger that can't be edited. Winners are calculated from the leaderboard, and you track payment when it's done."
           points={["Weekly, monthly, campaign and department rankings", "Cash, vouchers, merchandise or recognition", "Every point traceable to a submission or adjustment"]}
           visual={<PhotoFrame src="/images/website_rewards.webp" alt="Leaderboard and rewards screen" />}
         />

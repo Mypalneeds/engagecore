@@ -39,6 +39,7 @@ export type Organisation = {
   ai_match_threshold: number;
   ai_review_threshold: number;
   default_points: Partial<Record<EngagementActivity, number>>;
+  click_points: number;
   created_by: string | null;
   created_at: string;
   updated_at: string;

@@ -71,7 +71,7 @@ export default async function CampaignDetailPage({ params }: { params: Promise<{
   if (!campaignData) notFound();
   const campaign = campaignData as Campaign;
 
-  const [postsRes, chRes, deptRes, orgRes, rewardsRes, winnersRes, statsRes, lbRes, mediaRes] = await Promise.all([
+  const [postsRes, chRes, deptRes, orgRes, rewardsRes, winnersRes, statsRes, lbRes, mediaRes, clickRes] = await Promise.all([
     supabase.from("campaign_posts").select("*").eq("campaign_id", id).order("created_at"),
     supabase.from("challenges").select("*").eq("campaign_id", id).order("created_at"),
     supabase.from("departments").select("*").eq("organisation_id", ctx.orgId).order("name"),
@@ -81,6 +81,7 @@ export default async function CampaignDetailPage({ params }: { params: Promise<{
     can(ctx.role, "submissions.review") ? supabase.rpc("get_org_analytics", { p_org: ctx.orgId, p_campaign: id }) : Promise.resolve({ data: null }),
     supabase.rpc("get_leaderboard", { p_org: ctx.orgId, p_period: "all", p_campaign: id, p_limit: 10 }),
     supabase.from("campaign_media").select("*").eq("campaign_id", id).order("position").order("created_at"),
+    supabase.rpc("get_click_stats", { p_org: ctx.orgId, p_campaign: id }),
   ]);
   const posts = (postsRes.data ?? []) as CampaignPost[];
   const challenges = (chRes.data ?? []) as Challenge[];
@@ -99,6 +100,9 @@ export default async function CampaignDetailPage({ params }: { params: Promise<{
   const points = { ...DEFAULT_POINTS, ...(org?.default_points ?? {}) };
   const hidden = { campaign_id: campaign.id };
   const media = (mediaRes.data ?? []) as CampaignMedia[];
+  const clickRows = (clickRes.data ?? []) as { post_id: string; clicks: number; clickers: number }[];
+  const clicksByPost = new Map(clickRows.map((r) => [r.post_id, r]));
+  const totalClicks = clickRows.reduce((a, r) => a + Number(r.clicks), 0);
   const winnerByReward = new Map(winners.map((w) => [w.reward_id, w]));
 
   const statusActions: { status: string; label: string; variant?: "default" | "outline" | "destructive" | "highlight" }[] =
@@ -184,7 +188,8 @@ export default async function CampaignDetailPage({ params }: { params: Promise<{
       ) : null}
 
       {campaign.status !== "draft" && stats.submissions !== undefined ? (
-        <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-5">
+          <StatTile label="Link clicks" value={totalClicks} hint="Across all posts" />
           <StatTile label="Participants" value={stats.participants ?? 0} />
           <StatTile label="Submissions" value={stats.submissions ?? 0} />
           <StatTile label="Approved" value={stats.approved ?? 0} />
@@ -259,6 +264,9 @@ export default async function CampaignDetailPage({ params }: { params: Promise<{
                         <a href={post.url} target="_blank" rel="noopener noreferrer" className="text-primary inline-flex max-w-full items-center gap-1 truncate text-sm hover:underline">
                           <span className="truncate">{post.url}</span> <ExternalLink className="size-3 shrink-0" />
                         </a>
+                        <p className="text-muted-foreground mt-1 text-xs">
+                          {Number(clicksByPost.get(post.id)?.clicks ?? 0)} clicks · {Number(clicksByPost.get(post.id)?.clickers ?? 0)} people opened it
+                        </p>
                       </div>
                       {editable ? (
                         <ActionForm action={deletePost} hidden={{ ...hidden, id: post.id }} inlineMessage>

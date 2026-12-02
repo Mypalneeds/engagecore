@@ -14,6 +14,7 @@ const KINDS: Record<string, Capability> = {
   submissions: "submissions.review",
   leaderboard: "submissions.review",
   points: "organisation.manage",
+  clicks: "submissions.review",
   team: "members.manage",
 };
 
@@ -67,6 +68,21 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     if (error) return new NextResponse("Export failed", { status: 500 });
     csv = toCsv(["Rank", "Name", "Department", "Points", "Verified activities"],
       ((data ?? []) as LeaderboardRow[]).map((r) => [r.rank, r.full_name, r.department, r.points, r.verified]));
+  } else if (kind === "clicks") {
+    let q = supabase
+      .from("post_clicks")
+      .select("clicked_at, user_id, awarded, campaigns(title), campaign_posts(platform, title, url)")
+      .eq("organisation_id", orgId)
+      .order("clicked_at", { ascending: false })
+      .limit(50000);
+    if (campaign) q = q.eq("campaign_id", campaign);
+    const [{ data, error }, { data: team }] = await Promise.all([q, supabase.rpc("get_team", { p_org: orgId })]);
+    if (error) return new NextResponse("Export failed", { status: 500 });
+    const people = new Map(((team ?? []) as TeamMember[]).map((m) => [m.user_id, m]));
+    type Row = { clicked_at: string; user_id: string; awarded: boolean; campaigns: { title: string } | null; campaign_posts: { platform: string; title: string | null; url: string } | null };
+    csv = toCsv(["Clicked at", "Employee", "Email", "Department", "Campaign", "Platform", "Post", "Post URL", "Earned points"],
+      ((data ?? []) as unknown as Row[]).map((r) => [r.clicked_at, people.get(r.user_id)?.full_name, people.get(r.user_id)?.email, people.get(r.user_id)?.department,
+        r.campaigns?.title, r.campaign_posts?.platform, r.campaign_posts?.title, r.campaign_posts?.url, r.awarded ? "yes" : "no"]));
   } else if (kind === "points") {
     let q = supabase
       .from("points_transactions")

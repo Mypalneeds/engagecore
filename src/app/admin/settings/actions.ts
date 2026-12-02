@@ -64,9 +64,13 @@ export async function saveVerification(_prev: ActionState, formData: FormData): 
     points[a] = v;
   }
 
+  const clickPoints = int(formData, "click_points", -1);
+  if (clickPoints < 0 || clickPoints > 100) return fail("Points for opening a post must be between 0 and 100.");
+
   const { error } = await ctx.supabase
     .from("organisations")
     .update({
+      click_points: clickPoints,
       auto_approve_ai_matched: formData.get("auto_approve_ai_matched") === "on",
       ai_match_threshold: match,
       ai_review_threshold: review,
