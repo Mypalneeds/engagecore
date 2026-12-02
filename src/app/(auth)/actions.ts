@@ -103,10 +103,7 @@ export async function registerOrganisation(_prev: FormState, formData: FormData)
 
   // With email confirmation on (recommended), there is no session yet.
   if (!data.session) {
-    return {
-      status: "success",
-      message: `We've sent a confirmation link to ${email}. Open it to activate your ${organisationName} workspace.`,
-    };
+    redirect(`/check-email?${new URLSearchParams({ email, org: organisationName })}`);
   }
 
   redirect("/dashboard");

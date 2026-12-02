@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test:db": "psql \"$DATABASE_URL\" -v ON_ERROR_STOP=1 -f supabase/tests/foundation_rls.sql"
+    "test:db": "psql \"$DATABASE_URL\" -v ON_ERROR_STOP=1 -f supabase/tests/foundation_rls.sql -f supabase/tests/platform_flow.sql"
   },
   "dependencies": {
     "@radix-ui/react-label": "^2.1.17",

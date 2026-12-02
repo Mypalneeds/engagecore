@@ -1,17 +1,28 @@
 import { AppShell } from "@/components/dashboard/app-shell";
 import { navFor } from "@/components/dashboard/area-nav";
-import { requireArea } from "@/lib/auth/context";
 import { ROLE_LABELS } from "@/lib/permissions/roles";
+import { orgContext, unreadCount } from "@/lib/server/org";
+import { createClient } from "@/lib/supabase/server";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  const ctx = await requireArea("admin");
-  const membership = ctx.activeMembership!;
+  const ctx = await orgContext("admin");
+  const supabase = await createClient();
+  const [{ count: review }, unread] = await Promise.all([
+    supabase
+      .from("submissions")
+      .select("id", { count: "exact", head: true })
+      .eq("organisation_id", ctx.orgId)
+      .in("status", ["processing", "ai_matched", "pending_review"]),
+    unreadCount(),
+  ]);
   return (
     <AppShell
-      nav={navFor("admin", ctx)}
-      activeHref="/admin"
-      workspaceName={membership.organisation.name}
-      user={{ name: ctx.profile?.full_name ?? "", email: ctx.email, roleLabel: ROLE_LABELS[membership.role] }}
+      nav={navFor("admin", ctx, { review: review ?? 0 })}
+      homeHref="/admin"
+      notificationsHref="/admin/notifications"
+      unread={unread}
+      workspaceName={ctx.orgName}
+      user={{ name: ctx.profile?.full_name ?? "", email: ctx.email, roleLabel: ROLE_LABELS[ctx.role] }}
     >
       {children}
     </AppShell>

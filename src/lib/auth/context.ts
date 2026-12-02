@@ -5,11 +5,7 @@ import { redirect } from "next/navigation";
 
 import { createClient } from "@/lib/supabase/server";
 import { AREA_HOME, areaForRole, type AppArea } from "@/lib/permissions/roles";
-import type { Database, OrgRole } from "@/types/database";
-
-type Organisation = Database["public"]["Tables"]["organisations"]["Row"];
-type Profile = Database["public"]["Tables"]["profiles"]["Row"];
-type MemberStatus = Database["public"]["Enums"]["member_status"];
+import type { MemberStatus, Organisation, OrgRole, Profile } from "@/types/database";
 
 export type Membership = {
   role: OrgRole;
@@ -47,7 +43,8 @@ export const getSessionContext = cache(async (): Promise<SessionContext | null> 
 
   if (membershipsRes.error) throw membershipsRes.error;
 
-  const memberships: Membership[] = (membershipsRes.data ?? []).map((m) => ({
+  type MembershipRow = { role: OrgRole; status: MemberStatus; organisation: Membership["organisation"] };
+  const memberships: Membership[] = ((membershipsRes.data ?? []) as unknown as MembershipRow[]).map((m) => ({
     role: m.role,
     status: m.status,
     organisation: m.organisation,
@@ -59,7 +56,7 @@ export const getSessionContext = cache(async (): Promise<SessionContext | null> 
   return {
     userId: user.id,
     email: user.email ?? "",
-    profile: profileRes.data ?? null,
+    profile: (profileRes.data as Profile | null) ?? null,
     isSuperAdmin: Boolean(adminRes.data),
     memberships,
     activeMembership,

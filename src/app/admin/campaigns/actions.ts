@@ -1,0 +1,226 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+
+import { zonedDayToIso } from "@/lib/dates";
+import { ACTIVITIES, CAMPAIGN_TYPES, PLATFORMS, REWARD_TYPES } from "@/lib/labels";
+import { actionContext } from "@/lib/server/org";
+import { dbMessage, fail, int, ok, optStr, str, uuid, type ActionState } from "@/lib/server/action";
+import type { CampaignStatus } from "@/types/database";
+
+async function orgTimeZone(ctx: NonNullable<Awaited<ReturnType<typeof actionContext>>>) {
+  const { data } = await ctx.supabase.from("organisations").select("time_zone").eq("id", ctx.orgId).single();
+  return (data?.time_zone as string) || "Africa/Lagos";
+}
+
+async function campaignFields(formData: FormData, tz: string) {
+  const title = str(formData, "title");
+  if (title.length < 2 || title.length > 140) return { error: "Give the campaign a name (2–140 characters)." };
+  const startsAt = zonedDayToIso(str(formData, "starts_on"), tz);
+  const endsAt = zonedDayToIso(str(formData, "ends_on"), tz, true);
+  if (!startsAt || !endsAt) return { error: "Choose a start and end date." };
+  if (new Date(endsAt) <= new Date(startsAt)) return { error: "The end date must be after the start date." };
+  const type = str(formData, "campaign_type");
+  const departmentIds = formData.getAll("department_ids").filter((v): v is string => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v));
+  return {
+    values: {
+      title,
+      description: optStr(formData, "description"),
+      rules: optStr(formData, "rules"),
+      campaign_type: (CAMPAIGN_TYPES as string[]).includes(type) ? type : "special",
+      starts_at: startsAt,
+      ends_at: endsAt,
+      department_ids: departmentIds,
+    },
+  };
+}
+
+export async function createCampaign(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await actionContext("campaigns.manage");
+  if (!ctx) return fail("You don't have permission to create campaigns.");
+  const f = await campaignFields(formData, await orgTimeZone(ctx));
+  if ("error" in f) return fail(f.error!);
+  const { data, error } = await ctx.supabase
+    .from("campaigns")
+    .insert({ ...f.values, organisation_id: ctx.orgId, created_by: ctx.userId })
+    .select("id")
+    .single();
+  if (error) return fail(dbMessage(error));
+  redirect(`/admin/campaigns/${data.id}`);
+}
+
+export async function updateCampaign(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await actionContext("campaigns.manage");
+  const id = uuid(formData, "campaign_id");
+  if (!ctx || !id) return fail("Not allowed.");
+  const f = await campaignFields(formData, await orgTimeZone(ctx));
+  if ("error" in f) return fail(f.error!);
+  const { error, count } = await ctx.supabase.from("campaigns").update(f.values, { count: "exact" }).eq("id", id);
+  if (error) return fail(dbMessage(error));
+  if (!count) return fail("This campaign can no longer be edited.");
+  revalidatePath(`/admin/campaigns/${id}`);
+  return ok("Campaign saved.");
+}
+
+const STATUSES: CampaignStatus[] = ["active", "paused", "completed", "cancelled"];
+export async function setCampaignStatus(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await actionContext("campaigns.manage");
+  const id = uuid(formData, "campaign_id");
+  const status = str(formData, "status") as CampaignStatus;
+  if (!ctx || !id || !STATUSES.includes(status)) return fail("Not allowed.");
+  const { error } = await ctx.supabase.rpc("set_campaign_status", { p_campaign: id, p_status: status });
+  if (error) return fail(dbMessage(error));
+  revalidatePath(`/admin/campaigns/${id}`);
+  revalidatePath("/admin/campaigns");
+  return ok(status === "active" ? "Published. Employees have been notified." : "Status updated.");
+}
+
+export async function deleteDraftCampaign(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await actionContext("campaigns.manage");
+  const id = uuid(formData, "campaign_id");
+  if (!ctx || !id) return fail("Not allowed.");
+  const { error, count } = await ctx.supabase.from("campaigns").delete({ count: "exact" }).eq("id", id).eq("status", "draft");
+  if (error) return fail(dbMessage(error));
+  if (!count) return fail("Only draft campaigns can be deleted.");
+  redirect("/admin/campaigns");
+}
+
+export async function addPost(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await actionContext("campaigns.manage");
+  const campaignId = uuid(formData, "campaign_id");
+  if (!ctx || !campaignId) return fail("Not allowed.");
+  const platform = str(formData, "platform");
+  if (!(PLATFORMS as string[]).includes(platform)) return fail("Choose a platform.");
+  let url: URL;
+  try {
+    url = new URL(str(formData, "url"));
+  } catch {
+    return fail("Paste the full post link, starting with https://");
+  }
+  if (url.protocol !== "https:") return fail("The post link must start with https://");
+  const hosts: Record<string, RegExp> = {
+    instagram: /(^|\.)instagram\.com$/,
+    facebook: /(^|\.)(facebook\.com|fb\.watch|fb\.com)$/,
+    tiktok: /(^|\.)tiktok\.com$/,
+    linkedin: /(^|\.)(linkedin\.com|lnkd\.in)$/,
+  };
+  if (!hosts[platform].test(url.hostname)) return fail(`That doesn't look like a ${platform} link.`);
+  const publishedOn = str(formData, "published_on");
+  const { error } = await ctx.supabase.from("campaign_posts").insert({
+    organisation_id: ctx.orgId,
+    campaign_id: campaignId,
+    platform,
+    url: url.toString(),
+    title: optStr(formData, "title"),
+    published_on: /^\d{4}-\d{2}-\d{2}$/.test(publishedOn) ? publishedOn : null,
+  });
+  if (error) return fail(error.code === "42501" ? "This campaign can no longer be edited." : dbMessage(error));
+  revalidatePath(`/admin/campaigns/${campaignId}`);
+  return ok("Post added. Now add the challenges for it.");
+}
+
+export async function deletePost(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await actionContext("campaigns.manage");
+  const id = uuid(formData, "id");
+  const campaignId = uuid(formData, "campaign_id");
+  if (!ctx || !id || !campaignId) return fail("Not allowed.");
+  const { count: subs } = await ctx.supabase
+    .from("submissions")
+    .select("id, challenges!inner(post_id)", { count: "exact", head: true })
+    .eq("challenges.post_id", id);
+  if (subs) return fail("This post already has submissions, so it can't be removed.");
+  const { error } = await ctx.supabase.from("campaign_posts").delete().eq("id", id);
+  if (error) return fail(dbMessage(error));
+  revalidatePath(`/admin/campaigns/${campaignId}`);
+  return ok("Post removed.");
+}
+
+export async function addChallenge(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await actionContext("campaigns.manage");
+  const campaignId = uuid(formData, "campaign_id");
+  const postId = uuid(formData, "post_id");
+  if (!ctx || !campaignId || !postId) return fail("Not allowed.");
+  const activity = str(formData, "activity");
+  if (!(ACTIVITIES as string[]).includes(activity)) return fail("Choose an activity.");
+  const points = int(formData, "points", -1);
+  if (points < 0 || points > 1000) return fail("Points must be between 0 and 1000.");
+  const maxSubs = Math.min(20, Math.max(1, int(formData, "max_submissions", 1)));
+  const { error } = await ctx.supabase.from("challenges").insert({
+    organisation_id: ctx.orgId,
+    campaign_id: campaignId,
+    post_id: postId,
+    activity,
+    points,
+    max_submissions: maxSubs,
+    instructions: optStr(formData, "instructions"),
+  });
+  if (error) return fail(error.code === "42501" ? "This campaign can no longer be edited." : dbMessage(error));
+  revalidatePath(`/admin/campaigns/${campaignId}`);
+  return ok("Challenge added.");
+}
+
+export async function deleteChallenge(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await actionContext("campaigns.manage");
+  const id = uuid(formData, "id");
+  const campaignId = uuid(formData, "campaign_id");
+  if (!ctx || !id || !campaignId) return fail("Not allowed.");
+  const { count: subs } = await ctx.supabase.from("submissions").select("id", { count: "exact", head: true }).eq("challenge_id", id);
+  if (subs) return fail("This challenge already has submissions, so it can't be removed.");
+  const { error } = await ctx.supabase.from("challenges").delete().eq("id", id);
+  if (error) return fail(dbMessage(error));
+  revalidatePath(`/admin/campaigns/${campaignId}`);
+  return ok("Challenge removed.");
+}
+
+export async function addReward(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await actionContext("campaigns.manage");
+  const campaignId = uuid(formData, "campaign_id");
+  if (!ctx || !campaignId) return fail("Not allowed.");
+  const name = str(formData, "name");
+  if (name.length < 2) return fail("Name the reward, e.g. “First prize”.");
+  const position = int(formData, "position", 0);
+  if (position < 1 || position > 100) return fail("Winning position must be between 1 and 100.");
+  const type = str(formData, "reward_type");
+  const valueRaw = str(formData, "value").replace(/[, ]/g, "");
+  const value = valueRaw === "" ? null : Number(valueRaw);
+  if (value !== null && (!Number.isFinite(value) || value < 0)) return fail("Enter a valid reward value.");
+  const { data: org } = await ctx.supabase.from("organisations").select("reward_currency").eq("id", ctx.orgId).single();
+  const { error } = await ctx.supabase.from("rewards").insert({
+    organisation_id: ctx.orgId,
+    campaign_id: campaignId,
+    name,
+    description: optStr(formData, "description"),
+    reward_type: (REWARD_TYPES as string[]).includes(type) ? type : "cash",
+    value,
+    currency: (org?.reward_currency as string) || "NGN",
+    position,
+    eligibility: optStr(formData, "eligibility"),
+  });
+  if (error) return fail(error.code === "23505" ? `There's already a reward for position ${position}.` : dbMessage(error));
+  revalidatePath(`/admin/campaigns/${campaignId}`);
+  return ok("Reward added.");
+}
+
+export async function deleteReward(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await actionContext("campaigns.manage");
+  const id = uuid(formData, "id");
+  const campaignId = uuid(formData, "campaign_id");
+  if (!ctx || !id || !campaignId) return fail("Not allowed.");
+  const { error, count } = await ctx.supabase.from("rewards").delete({ count: "exact" }).eq("id", id);
+  if (error) return fail(dbMessage(error));
+  if (!count) return fail("Rewards that already have a winner can't be removed.");
+  revalidatePath(`/admin/campaigns/${campaignId}`);
+  return ok("Reward removed.");
+}
+
+export async function announceWinners(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await actionContext("campaigns.manage");
+  const campaignId = uuid(formData, "campaign_id");
+  if (!ctx || !campaignId) return fail("Not allowed.");
+  const { data, error } = await ctx.supabase.rpc("announce_winners", { p_campaign: campaignId });
+  if (error) return fail(dbMessage(error));
+  revalidatePath(`/admin/campaigns/${campaignId}`);
+  revalidatePath("/admin/rewards");
+  return ok(data ? `${data} winner${data === 1 ? "" : "s"} announced and notified.` : "No new winners: nobody has points for the open positions yet.");
+}

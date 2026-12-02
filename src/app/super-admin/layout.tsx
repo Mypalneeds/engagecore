@@ -7,7 +7,7 @@ export default async function SuperAdminLayout({ children }: { children: React.R
   return (
     <AppShell
       nav={navFor("super-admin", ctx)}
-      activeHref="/super-admin"
+      homeHref="/super-admin"
       workspaceName="EngageCore platform"
       user={{ name: ctx.profile?.full_name ?? "", email: ctx.email, roleLabel: "Super Administrator" }}
     >

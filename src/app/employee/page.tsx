@@ -1,53 +1,91 @@
 import type { Metadata } from "next";
-import { Trophy } from "lucide-react";
+import Link from "next/link";
+import { CheckCircle2, Clock, Medal, Star, Trophy } from "lucide-react";
 
+import { CampaignBadge, StatTile } from "@/components/common/bits";
 import { PageHeader } from "@/components/dashboard/app-shell";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { requireArea } from "@/lib/auth/context";
+import { formatDate } from "@/lib/labels";
+import { orgContext } from "@/lib/server/org";
+import { createClient } from "@/lib/supabase/server";
+import type { Campaign } from "@/types/database";
 
 export const metadata: Metadata = { title: "My dashboard" };
 
 export default async function EmployeeHomePage() {
-  const ctx = await requireArea("employee");
-  const { organisation } = ctx.activeMembership!;
+  const ctx = await orgContext("employee");
+  const supabase = await createClient();
+  const [statsRes, campaignsRes, accRes] = await Promise.all([
+    supabase.rpc("get_my_stats", { p_org: ctx.orgId }),
+    supabase
+      .from("campaigns")
+      .select("*, challenges(count)")
+      .eq("organisation_id", ctx.orgId)
+      .eq("status", "active")
+      .gt("ends_at", new Date().toISOString())
+      .order("ends_at")
+      .limit(5),
+    supabase.from("social_accounts").select("id", { count: "exact", head: true }).eq("organisation_id", ctx.orgId).eq("user_id", ctx.userId).eq("is_current", true),
+  ]);
+  const s = ((statsRes.data ?? [])[0] ?? {}) as { total_points?: number; rank?: number | null; approved?: number; pending?: number; rejected?: number };
+  const campaigns = (campaignsRes.data ?? []) as (Campaign & { challenges: { count: number }[] })[];
   const firstName = ctx.profile?.full_name?.split(" ")[0];
 
   return (
     <>
-      <PageHeader
-        title={firstName ? `Hi ${firstName}` : "Welcome"}
-        description={`You're part of ${organisation.name} on EngageCore.`}
-      />
-      <div className="grid gap-6 md:grid-cols-2">
-        <Card className="bg-brand-navy border-0 text-white">
-          <CardHeader>
-            <div className="bg-brand-orange/15 text-brand-orange flex size-11 items-center justify-center rounded-lg">
-              <Trophy className="size-5" aria-hidden />
+      <PageHeader title={firstName ? `Hi ${firstName}` : "Welcome"} description={`Engage. Compete. Get recognised at ${ctx.orgName}.`} />
+
+      {!accRes.count ? (
+        <Card className="bg-highlight-soft border-highlight/30 mb-6">
+          <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="font-semibold">First step: register your social media usernames</p>
+              <p className="text-muted-foreground text-sm">Your screenshots are matched to them, so you can&apos;t earn points without them.</p>
             </div>
-            <CardTitle className="mt-3 text-xl">Engage. Compete. Get Recognised.</CardTitle>
-            <CardDescription className="text-white/70">
-              When {organisation.name} publishes a campaign, its challenges will appear here for you to take part in.
-            </CardDescription>
-          </CardHeader>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Your account</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <dl className="grid gap-3 text-sm">
-              <div className="grid gap-1">
-                <dt className="text-muted-foreground">Name</dt>
-                <dd className="font-medium">{ctx.profile?.full_name || "Not set"}</dd>
-              </div>
-              <div className="grid gap-1">
-                <dt className="text-muted-foreground">Email</dt>
-                <dd className="font-medium break-words">{ctx.email}</dd>
-              </div>
-            </dl>
+            <Button asChild variant="highlight">
+              <Link href="/employee/profile">Add usernames</Link>
+            </Button>
           </CardContent>
         </Card>
+      ) : null}
+
+      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <StatTile label="Total points" value={s.total_points ?? 0} icon={Star} tone="orange" />
+        <StatTile label="Current rank" value={s.rank ? `#${s.rank}` : "—"} icon={Trophy} tone="blue" />
+        <StatTile label="Approved" value={s.approved ?? 0} icon={CheckCircle2} tone="green" />
+        <StatTile label="Pending" value={s.pending ?? 0} icon={Clock} hint={s.rejected ? `${s.rejected} rejected` : undefined} />
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Medal className="text-highlight size-5" /> Live campaigns
+          </CardTitle>
+          <CardDescription>Complete challenges before they close.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {campaigns.length === 0 ? (
+            <p className="text-muted-foreground text-sm">No live campaigns right now. You&apos;ll be notified when one starts.</p>
+          ) : (
+            <ul className="divide-y">
+              {campaigns.map((c) => (
+                <li key={c.id}>
+                  <Link href={`/employee/campaigns/${c.id}`} className="hover:bg-muted -mx-2 flex items-center justify-between gap-3 rounded-lg px-2 py-3">
+                    <div className="min-w-0">
+                      <p className="truncate font-medium">{c.title}</p>
+                      <p className="text-muted-foreground text-xs">
+                        {c.challenges[0]?.count ?? 0} challenges · ends {formatDate(c.ends_at)}
+                      </p>
+                    </div>
+                    <CampaignBadge status={c.status} />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
     </>
   );
 }

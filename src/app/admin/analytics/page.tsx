@@ -1,0 +1,189 @@
+import type { Metadata } from "next";
+import { BadgeCheck, Coins, Download, Sparkles, Users } from "lucide-react";
+
+import { CampaignBadge, EmptyState, StatTile, Table, Td, Th } from "@/components/common/bits";
+import { PageHeader } from "@/components/dashboard/app-shell";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ACTIVITY_LABELS, PLATFORM_LABELS } from "@/lib/labels";
+import { can } from "@/lib/permissions/roles";
+import { orgContext } from "@/lib/server/org";
+import { createClient } from "@/lib/supabase/server";
+import type { Campaign, CampaignStatus, EngagementActivity, SocialPlatform } from "@/types/database";
+
+export const metadata: Metadata = { title: "Analytics" };
+
+type Analytics = {
+  employees: number; participants: number; submissions: number; ai_matched: number; approved: number;
+  rejected: number; pending: number; points: number; campaigns: number; active_campaigns: number; completed_campaigns: number;
+};
+type DeptRow = { department_id: string; department: string; members: number; participants: number; points: number; verified: number };
+type SubRow = { campaign_id: string; user_id: string; status: string; platform: SocialPlatform; activity: EngagementActivity; points_awarded: number };
+
+const pct = (n: number, d: number) => (d > 0 ? `${Math.round((n / d) * 100)}%` : "—");
+
+export default async function AnalyticsPage() {
+  const ctx = await orgContext("admin", "submissions.review");
+  const supabase = await createClient();
+  const [{ data: totals }, { data: depts }, { data: campaigns }, { data: subs }] = await Promise.all([
+    supabase.rpc("get_org_analytics", { p_org: ctx.orgId }),
+    supabase.rpc("get_department_leaderboard", { p_org: ctx.orgId }),
+    supabase.from("campaigns").select("id, title, status, starts_at, ends_at").eq("organisation_id", ctx.orgId).neq("status", "draft").order("starts_at", { ascending: false }),
+    supabase.from("submissions").select("campaign_id, user_id, status, platform, activity, points_awarded").eq("organisation_id", ctx.orgId).limit(20000),
+  ]);
+  const a = (totals ?? {}) as Partial<Analytics>;
+  const n = (k: keyof Analytics) => Number(a[k] ?? 0);
+  const rows = (subs ?? []) as SubRow[];
+  const deptRows = (depts ?? []) as DeptRow[];
+
+  const perCampaign = new Map<string, { subs: number; approved: number; people: Set<string>; points: number }>();
+  const byPlatform = new Map<string, number>();
+  const byActivity = new Map<string, number>();
+  for (const s of rows) {
+    const c = perCampaign.get(s.campaign_id) ?? { subs: 0, approved: 0, people: new Set<string>(), points: 0 };
+    c.subs++;
+    c.people.add(s.user_id);
+    if (s.status === "approved") {
+      c.approved++;
+      c.points += s.points_awarded;
+      byPlatform.set(s.platform, (byPlatform.get(s.platform) ?? 0) + 1);
+      byActivity.set(s.activity, (byActivity.get(s.activity) ?? 0) + 1);
+    }
+    perCampaign.set(s.campaign_id, c);
+  }
+  const maxPlatform = Math.max(1, ...byPlatform.values());
+  const maxActivity = Math.max(1, ...byActivity.values());
+  const exportsAllowed = can(ctx.role, "organisation.manage");
+
+  return (
+    <>
+      <PageHeader
+        title="Analytics"
+        description="How your team is taking part across campaigns."
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline" size="sm">
+              <a download href="/admin/export/submissions"><Download aria-hidden /> Submissions CSV</a>
+            </Button>
+            <Button asChild variant="outline" size="sm">
+              <a download href="/admin/export/leaderboard"><Download aria-hidden /> Leaderboard CSV</a>
+            </Button>
+            {exportsAllowed ? (
+              <Button asChild variant="outline" size="sm">
+                <a download href="/admin/export/points"><Download aria-hidden /> Points ledger CSV</a>
+              </Button>
+            ) : null}
+          </div>
+        }
+      />
+
+      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatTile label="Participation rate" value={pct(n("participants"), n("employees"))} hint={`${n("participants")} of ${n("employees")} members have submitted`} icon={Users} tone="blue" />
+        <StatTile label="Approved submissions" value={n("approved")} hint={`${pct(n("approved"), n("submissions"))} of ${n("submissions")} submitted`} icon={BadgeCheck} tone="green" />
+        <StatTile label="AI matched" value={n("ai_matched")} hint={`${n("pending")} waiting · ${n("rejected")} rejected`} icon={Sparkles} tone="orange" />
+        <StatTile label="Points awarded" value={n("points").toLocaleString()} hint={`${n("active_campaigns")} active · ${n("completed_campaigns")} completed campaigns`} icon={Coins} />
+      </div>
+
+      <div className="mb-6 grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>Approved by platform</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Bars items={[...byPlatform.entries()].map(([k, v]) => ({ label: PLATFORM_LABELS[k as SocialPlatform] ?? k, value: v }))} max={maxPlatform} />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Approved by activity</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Bars items={[...byActivity.entries()].map(([k, v]) => ({ label: ACTIVITY_LABELS[k as EngagementActivity] ?? k, value: v }))} max={maxActivity} />
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card className="mb-6">
+        <CardHeader>
+          <CardTitle>Departments</CardTitle>
+          <CardDescription>Points and verified activities per department.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {deptRows.length === 0 ? (
+            <p className="text-muted-foreground text-sm">Add departments on the Team page to compare them here.</p>
+          ) : (
+            <Table minWidth={560}>
+              <thead>
+                <tr><Th>Department</Th><Th>Members</Th><Th>Taking part</Th><Th>Verified</Th><Th className="text-right">Points</Th></tr>
+              </thead>
+              <tbody>
+                {deptRows.map((d) => (
+                  <tr key={d.department_id}>
+                    <Td className="font-medium">{d.department}</Td>
+                    <Td>{d.members}</Td>
+                    <Td>{d.participants} <span className="text-muted-foreground">({pct(Number(d.participants), Number(d.members))})</span></Td>
+                    <Td>{d.verified}</Td>
+                    <Td className="text-right font-semibold">{Number(d.points).toLocaleString()}</Td>
+                  </tr>
+                ))}
+              </tbody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Campaigns</CardTitle>
+          <CardDescription>Published campaigns, newest first.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {!campaigns || campaigns.length === 0 ? (
+            <EmptyState title="No published campaigns yet" body="Publish a campaign to start seeing results here." />
+          ) : (
+            <Table minWidth={720}>
+              <thead>
+                <tr><Th>Campaign</Th><Th>Status</Th><Th>Participants</Th><Th>Submissions</Th><Th>Approval rate</Th><Th className="text-right">Points</Th><Th /></tr>
+              </thead>
+              <tbody>
+                {(campaigns as Pick<Campaign, "id" | "title" | "status">[]).map((c) => {
+                  const s = perCampaign.get(c.id);
+                  return (
+                    <tr key={c.id}>
+                      <Td className="font-medium"><a href={`/admin/campaigns/${c.id}`} className="hover:underline">{c.title}</a></Td>
+                      <Td><CampaignBadge status={c.status as CampaignStatus} /></Td>
+                      <Td>{s?.people.size ?? 0}</Td>
+                      <Td>{s?.subs ?? 0}</Td>
+                      <Td>{pct(s?.approved ?? 0, s?.subs ?? 0)}</Td>
+                      <Td className="text-right font-semibold">{(s?.points ?? 0).toLocaleString()}</Td>
+                      <Td className="text-right">
+                        <a download href={`/admin/export/submissions?campaign=${c.id}`} className="text-primary text-xs font-medium hover:underline">CSV</a>
+                      </Td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+    </>
+  );
+}
+
+function Bars({ items, max }: { items: { label: string; value: number }[]; max: number }) {
+  if (items.length === 0) return <p className="text-muted-foreground text-sm">No approved submissions yet.</p>;
+  return (
+    <ul className="grid gap-3">
+      {items.sort((x, y) => y.value - x.value).map((i) => (
+        <li key={i.label} className="grid grid-cols-[7rem_1fr_3rem] items-center gap-3 text-sm">
+          <span className="truncate">{i.label}</span>
+          <span className="bg-muted h-2.5 overflow-hidden rounded-full">
+            <span className="bg-primary block h-full rounded-full" style={{ width: `${(i.value / max) * 100}%` }} />
+          </span>
+          <span className="text-right font-medium tabular-nums">{i.value}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}

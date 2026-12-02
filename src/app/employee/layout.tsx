@@ -1,17 +1,19 @@
 import { AppShell } from "@/components/dashboard/app-shell";
 import { navFor } from "@/components/dashboard/area-nav";
-import { requireArea } from "@/lib/auth/context";
 import { ROLE_LABELS } from "@/lib/permissions/roles";
+import { orgContext, unreadCount } from "@/lib/server/org";
 
 export default async function EmployeeLayout({ children }: { children: React.ReactNode }) {
-  const ctx = await requireArea("employee");
-  const membership = ctx.activeMembership!;
+  const ctx = await orgContext("employee");
+  const unread = await unreadCount();
   return (
     <AppShell
       nav={navFor("employee", ctx)}
-      activeHref="/employee"
-      workspaceName={membership.organisation.name}
-      user={{ name: ctx.profile?.full_name ?? "", email: ctx.email, roleLabel: ROLE_LABELS[membership.role] }}
+      homeHref="/employee"
+      notificationsHref="/employee/notifications"
+      unread={unread}
+      workspaceName={ctx.orgName}
+      user={{ name: ctx.profile?.full_name ?? "", email: ctx.email, roleLabel: ROLE_LABELS[ctx.role] }}
     >
       {children}
     </AppShell>

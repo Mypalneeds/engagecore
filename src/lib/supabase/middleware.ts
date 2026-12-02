@@ -3,7 +3,6 @@ import { createServerClient } from "@supabase/ssr";
 
 import { isSupabaseConfigured, publicEnv } from "@/lib/env";
 import { isProtectedPath } from "@/lib/permissions/routes";
-import type { Database } from "@/types/database";
 
 /**
  * Refreshes the Supabase session cookie and sends signed-out visitors away from
@@ -18,7 +17,7 @@ export async function updateSession(request: NextRequest) {
   }
 
   const env = publicEnv();
-  const supabase = createServerClient<Database>(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
+  const supabase = createServerClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
     cookies: {
       getAll() {
         return request.cookies.getAll();

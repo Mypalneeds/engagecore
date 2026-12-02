@@ -1,23 +1,26 @@
 import Link from "next/link";
-import { LogOut, type LucideIcon } from "lucide-react";
+import { Bell, LogOut } from "lucide-react";
 
 import { signOut } from "@/app/(auth)/actions";
 import { Logo } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 
-export type NavItem = { href: string; label: string; icon: LucideIcon };
+import { NavLinks, type NavItem } from "./nav-links";
+
+export type { NavItem };
 
 type AppShellProps = {
   nav: NavItem[];
-  activeHref: string;
+  homeHref: string;
+  notificationsHref?: string;
+  unread?: number;
   user: { name: string; email: string; roleLabel: string };
   workspaceName: string;
   children: React.ReactNode;
 };
 
 /** Shared layout for the organisation, employee and super-admin areas. Mobile-first. */
-export function AppShell({ nav, activeHref, user, workspaceName, children }: AppShellProps) {
+export function AppShell({ nav, homeHref, notificationsHref, unread = 0, user, workspaceName, children }: AppShellProps) {
   const initials =
     user.name
       .split(/\s+/)
@@ -26,17 +29,27 @@ export function AppShell({ nav, activeHref, user, workspaceName, children }: App
       .map((p) => p[0]?.toUpperCase())
       .join("") || user.email[0]?.toUpperCase();
 
+  const bell = notificationsHref ? (
+    <Link
+      href={notificationsHref}
+      className="hover:bg-sidebar-accent relative flex size-9 items-center justify-center rounded-lg text-white/80 hover:text-white"
+      aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
+    >
+      <Bell className="size-4" />
+      {unread ? <span className="bg-highlight absolute top-1.5 right-1.5 size-2 rounded-full" /> : null}
+    </Link>
+  ) : null;
+
   return (
     <div className="bg-muted min-h-svh lg:grid lg:grid-cols-[260px_minmax(0,1fr)]">
       <aside className="bg-sidebar text-sidebar-foreground hidden flex-col lg:sticky lg:top-0 lg:flex lg:h-svh">
-        <div className="px-5 py-6">
-          <Logo surface="dark" href={activeHref} />
-          <p className="mt-6 truncate text-xs font-semibold tracking-wider text-white/50 uppercase">{workspaceName}</p>
+        <div className="flex items-center justify-between px-5 py-6">
+          <Logo surface="dark" href={homeHref} />
+          {bell}
         </div>
-        <nav className="flex-1 space-y-1 px-3" aria-label="Main">
-          {nav.map((item) => (
-            <NavLink key={item.href} item={item} active={item.href === activeHref} />
-          ))}
+        <p className="truncate px-5 pb-3 text-xs font-semibold tracking-wider text-white/50 uppercase">{workspaceName}</p>
+        <nav className="flex-1 space-y-1 overflow-y-auto px-3" aria-label="Main">
+          <NavLinks items={nav} />
         </nav>
         <div className="border-sidebar-border flex items-center gap-3 border-t px-4 py-4">
           <div className="bg-sidebar-primary flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white">
@@ -56,21 +69,20 @@ export function AppShell({ nav, activeHref, user, workspaceName, children }: App
 
       <div className="flex min-w-0 flex-col">
         <header className="bg-sidebar sticky top-0 z-30 lg:hidden">
-          <div className="flex h-14 items-center justify-between px-4">
-            <Logo surface="dark" href={activeHref} />
-            <form action={signOut}>
-              <Button type="submit" variant="ghost" size="sm" className="hover:bg-sidebar-accent text-white/80 hover:text-white">
-                <LogOut /> Sign out
-              </Button>
-            </form>
+          <div className="flex h-14 items-center justify-between gap-2 px-4">
+            <Logo surface="dark" href={homeHref} />
+            <div className="flex items-center gap-1">
+              {bell}
+              <form action={signOut}>
+                <Button type="submit" variant="ghost" size="icon" className="hover:bg-sidebar-accent text-white/80 hover:text-white" aria-label="Sign out">
+                  <LogOut />
+                </Button>
+              </form>
+            </div>
           </div>
-          {nav.length > 1 ? (
-            <nav className="flex gap-1 overflow-x-auto px-3 pb-2" aria-label="Main">
-              {nav.map((item) => (
-                <NavLink key={item.href} item={item} active={item.href === activeHref} compact />
-              ))}
-            </nav>
-          ) : null}
+          <nav className="flex gap-1 overflow-x-auto px-3 pb-2" aria-label="Main">
+            <NavLinks items={nav} compact />
+          </nav>
         </header>
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-10">{children}</main>
       </div>
@@ -78,28 +90,26 @@ export function AppShell({ nav, activeHref, user, workspaceName, children }: App
   );
 }
 
-function NavLink({ item, active, compact }: { item: NavItem; active: boolean; compact?: boolean }) {
-  return (
-    <Link
-      href={item.href}
-      aria-current={active ? "page" : undefined}
-      className={cn(
-        "flex items-center gap-3 rounded-lg text-sm font-medium transition-colors",
-        compact ? "shrink-0 px-3 py-1.5" : "px-3 py-2.5",
-        active ? "bg-sidebar-primary text-white" : "hover:bg-sidebar-accent text-sidebar-foreground hover:text-white",
-      )}
-    >
-      <item.icon className="size-4" aria-hidden />
-      {item.label}
-    </Link>
-  );
-}
-
-export function PageHeader({ title, description }: { title: string; description?: string }) {
+export function PageHeader({ title, description, actions, back }: {
+  title: string;
+  description?: React.ReactNode;
+  actions?: React.ReactNode;
+  back?: { href: string; label: string };
+}) {
   return (
     <div className="mb-8">
-      <h1 className="text-2xl font-bold sm:text-3xl">{title}</h1>
-      {description ? <p className="text-muted-foreground mt-2">{description}</p> : null}
+      {back ? (
+        <Link href={back.href} className="text-muted-foreground hover:text-foreground mb-3 inline-block text-sm">
+          ← {back.label}
+        </Link>
+      ) : null}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold break-words sm:text-3xl">{title}</h1>
+          {description ? <div className="text-muted-foreground mt-2">{description}</div> : null}
+        </div>
+        {actions ? <div className="flex shrink-0 flex-wrap gap-2">{actions}</div> : null}
+      </div>
     </div>
   );
 }

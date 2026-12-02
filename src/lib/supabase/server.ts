@@ -4,7 +4,6 @@ import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 
 import { publicEnv } from "@/lib/env";
-import type { Database } from "@/types/database";
 
 /** Supabase client bound to the signed-in user's session. All queries run under RLS. */
 export async function createClient() {
@@ -12,7 +11,7 @@ export async function createClient() {
   const cookieStore = await cookies();
   const env = publicEnv();
 
-  return createServerClient<Database>(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
+  return createServerClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
     cookies: {
       getAll() {
         return cookieStore.getAll();
