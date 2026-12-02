@@ -138,6 +138,15 @@
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
+    overflow-x: clip;
+  }
+  /* Grid and flex children may shrink below their content width, so long links and inputs never overflow. */
+  :where(.grid) > *,
+  :where(.flex) > :where(.min-w-0, input, select, textarea, code) {
+    min-width: 0;
+  }
+  code {
+    overflow-wrap: anywhere;
   }
   h1,
   h2,

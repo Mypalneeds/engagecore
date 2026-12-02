@@ -5,6 +5,7 @@ import { signOut } from "@/app/(auth)/actions";
 import { Logo } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 
+import { MobileSidebar } from "./mobile-sidebar";
 import { NavLinks, type NavItem } from "./nav-links";
 
 export type { NavItem };
@@ -40,6 +41,29 @@ export function AppShell({ nav, homeHref, notificationsHref, unread = 0, user, w
     </Link>
   ) : null;
 
+  const body = (
+    <>
+      <p className="truncate px-5 pb-3 text-xs font-semibold tracking-wider text-white/50 uppercase">{workspaceName}</p>
+      <nav className="flex-1 space-y-1 overflow-y-auto px-3" aria-label="Main">
+        <NavLinks items={nav} />
+      </nav>
+      <div className="border-sidebar-border flex items-center gap-3 border-t px-4 py-4">
+        <div className="bg-sidebar-primary flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white">
+          {initials}
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold text-white">{user.name || user.email}</p>
+          <p className="truncate text-xs">{user.roleLabel}</p>
+        </div>
+        <form action={signOut}>
+          <Button type="submit" variant="ghost" size="icon" className="hover:bg-sidebar-accent text-white/70 hover:text-white" aria-label="Sign out">
+            <LogOut />
+          </Button>
+        </form>
+      </div>
+    </>
+  );
+
   return (
     <div className="bg-muted min-h-svh lg:grid lg:grid-cols-[260px_minmax(0,1fr)]">
       <aside className="bg-sidebar text-sidebar-foreground hidden flex-col lg:sticky lg:top-0 lg:flex lg:h-svh">
@@ -47,43 +71,13 @@ export function AppShell({ nav, homeHref, notificationsHref, unread = 0, user, w
           <Logo surface="dark" href={homeHref} />
           {bell}
         </div>
-        <p className="truncate px-5 pb-3 text-xs font-semibold tracking-wider text-white/50 uppercase">{workspaceName}</p>
-        <nav className="flex-1 space-y-1 overflow-y-auto px-3" aria-label="Main">
-          <NavLinks items={nav} />
-        </nav>
-        <div className="border-sidebar-border flex items-center gap-3 border-t px-4 py-4">
-          <div className="bg-sidebar-primary flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white">
-            {initials}
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-white">{user.name || user.email}</p>
-            <p className="truncate text-xs">{user.roleLabel}</p>
-          </div>
-          <form action={signOut}>
-            <Button type="submit" variant="ghost" size="icon" className="hover:bg-sidebar-accent text-white/70 hover:text-white" aria-label="Sign out">
-              <LogOut />
-            </Button>
-          </form>
-        </div>
+        {body}
       </aside>
 
       <div className="flex min-w-0 flex-col">
-        <header className="bg-sidebar sticky top-0 z-30 lg:hidden">
-          <div className="flex h-14 items-center justify-between gap-2 px-4">
-            <Logo surface="dark" href={homeHref} />
-            <div className="flex items-center gap-1">
-              {bell}
-              <form action={signOut}>
-                <Button type="submit" variant="ghost" size="icon" className="hover:bg-sidebar-accent text-white/80 hover:text-white" aria-label="Sign out">
-                  <LogOut />
-                </Button>
-              </form>
-            </div>
-          </div>
-          <nav className="flex gap-1 overflow-x-auto px-3 pb-2" aria-label="Main">
-            <NavLinks items={nav} compact />
-          </nav>
-        </header>
+        <MobileSidebar brand={<Logo surface="dark" href={homeHref} />} actions={bell}>
+          {body}
+        </MobileSidebar>
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-10">{children}</main>
       </div>
     </div>

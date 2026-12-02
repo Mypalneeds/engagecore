@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Download, ExternalLink, Trash2 } from "lucide-react";
+import { Download, ExternalLink, Star, Trash2 } from "lucide-react";
 
 import { ActionForm, ConfirmSubmit, Submit } from "@/components/common/action-form";
 import { CampaignBadge, EmptyState, Field, StatTile } from "@/components/common/bits";
+import { MediaTile } from "@/components/common/campaign-media";
 import { PageHeader } from "@/components/dashboard/app-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -29,6 +30,7 @@ import { orgContext } from "@/lib/server/org";
 import { createClient } from "@/lib/supabase/server";
 import type {
   Campaign,
+  CampaignMedia,
   CampaignPost,
   Challenge,
   Department,
@@ -42,6 +44,9 @@ import type {
 import {
   addChallenge,
   addPost,
+  addVideoLink,
+  deleteMedia,
+  makeCover,
   addReward,
   announceWinners,
   deleteChallenge,
@@ -52,6 +57,7 @@ import {
   updateCampaign,
 } from "../actions";
 import { CampaignFields } from "../campaign-fields";
+import { MediaUploader } from "./media-uploader";
 
 export const metadata: Metadata = { title: "Campaign" };
 
@@ -65,7 +71,7 @@ export default async function CampaignDetailPage({ params }: { params: Promise<{
   if (!campaignData) notFound();
   const campaign = campaignData as Campaign;
 
-  const [postsRes, chRes, deptRes, orgRes, rewardsRes, winnersRes, statsRes, lbRes] = await Promise.all([
+  const [postsRes, chRes, deptRes, orgRes, rewardsRes, winnersRes, statsRes, lbRes, mediaRes] = await Promise.all([
     supabase.from("campaign_posts").select("*").eq("campaign_id", id).order("created_at"),
     supabase.from("challenges").select("*").eq("campaign_id", id).order("created_at"),
     supabase.from("departments").select("*").eq("organisation_id", ctx.orgId).order("name"),
@@ -74,6 +80,7 @@ export default async function CampaignDetailPage({ params }: { params: Promise<{
     supabase.from("reward_winners").select("*").eq("campaign_id", id),
     can(ctx.role, "submissions.review") ? supabase.rpc("get_org_analytics", { p_org: ctx.orgId, p_campaign: id }) : Promise.resolve({ data: null }),
     supabase.rpc("get_leaderboard", { p_org: ctx.orgId, p_period: "all", p_campaign: id, p_limit: 10 }),
+    supabase.from("campaign_media").select("*").eq("campaign_id", id).order("position").order("created_at"),
   ]);
   const posts = (postsRes.data ?? []) as CampaignPost[];
   const challenges = (chRes.data ?? []) as Challenge[];
@@ -91,6 +98,7 @@ export default async function CampaignDetailPage({ params }: { params: Promise<{
   const tz = org?.time_zone || "Africa/Lagos";
   const points = { ...DEFAULT_POINTS, ...(org?.default_points ?? {}) };
   const hidden = { campaign_id: campaign.id };
+  const media = (mediaRes.data ?? []) as CampaignMedia[];
   const winnerByReward = new Map(winners.map((w) => [w.reward_id, w]));
 
   const statusActions: { status: string; label: string; variant?: "default" | "outline" | "destructive" | "highlight" }[] =
@@ -188,6 +196,51 @@ export default async function CampaignDetailPage({ params }: { params: Promise<{
         <div className="grid content-start gap-6">
           <Card>
             <CardHeader>
+              <CardTitle>Featured images and videos</CardTitle>
+              <CardDescription>
+                Show employees what they&apos;ll see on social media. The first item is the cover, used on the campaign card and invite preview.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-5">
+              {media.length ? (
+                <div className="grid grid-cols-2 gap-3 @xl:grid-cols-3">
+                  {media.map((m, i) => (
+                    <div key={m.id} className="relative">
+                      <MediaTile item={m} />
+                      {i === 0 ? <Badge className="absolute top-2 left-2">Cover</Badge> : null}
+                      {editable ? (
+                        <div className="mt-1.5 flex gap-1">
+                          {i > 0 ? (
+                            <ActionForm action={makeCover} hidden={{ ...hidden, id: m.id }} inlineMessage>
+                              <Submit variant="ghost" size="sm" className="h-8 px-2 text-xs"><Star className="size-3.5" /> Cover</Submit>
+                            </ActionForm>
+                          ) : null}
+                          <ActionForm action={deleteMedia} hidden={{ ...hidden, id: m.id }} inlineMessage>
+                            <Submit variant="ghost" size="sm" className="h-8 px-2 text-xs"><Trash2 className="size-3.5" /> Remove</Submit>
+                          </ActionForm>
+                        </div>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-muted-foreground text-sm">No media yet. Campaigns with a cover image get far more attention.</p>
+              )}
+              {editable ? (
+                <div className="grid gap-4 border-t pt-5 @2xl:grid-cols-2">
+                  <MediaUploader campaignId={campaign.id} orgId={ctx.orgId} />
+                  <ActionForm action={addVideoLink} hidden={hidden} resetOnSuccess className="grid content-start gap-3">
+                    <Field label="Or add a video link" name="url" type="url" placeholder="https://youtube.com/watch?v=…" required hint="YouTube and Vimeo play inline; Instagram or TikTok links open in the app." />
+                    <Field label="Caption (optional)" name="caption" maxLength={200} />
+                    <div><Submit variant="outline">Add video link</Submit></div>
+                  </ActionForm>
+                </div>
+              ) : null}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
               <CardTitle>Posts and challenges</CardTitle>
               <CardDescription>Employees open each post, do the activity, then upload a screenshot.</CardDescription>
             </CardHeader>
@@ -237,7 +290,7 @@ export default async function CampaignDetailPage({ params }: { params: Promise<{
                       ))}
                     </ul>
                     {editable ? (
-                      <ActionForm action={addChallenge} hidden={{ ...hidden, post_id: post.id }} className="mt-3 grid gap-2 sm:grid-cols-[1fr_90px_1.4fr_auto] sm:items-end" resetOnSuccess>
+                      <ActionForm action={addChallenge} hidden={{ ...hidden, post_id: post.id }} className="mt-3 grid gap-2 @xl:grid-cols-[1fr_90px_1.4fr_auto] @xl:items-end" resetOnSuccess>
                         <label className="grid gap-1 text-xs">
                           <span className="text-muted-foreground">Activity</span>
                           <NativeSelect name="activity" options={ACTIVITIES.map((a) => ({ value: a, label: `${ACTIVITY_LABELS[a]} (${points[a as EngagementActivity]})` }))} defaultValue="like" />
@@ -259,11 +312,11 @@ export default async function CampaignDetailPage({ params }: { params: Promise<{
               {editable ? (
                 <ActionForm action={addPost} hidden={hidden} className="grid gap-3 rounded-xl border border-dashed p-4" resetOnSuccess>
                   <p className="font-semibold">Add a social media post</p>
-                  <div className="grid gap-3 sm:grid-cols-[150px_1fr]">
+                  <div className="grid gap-3 @md:grid-cols-[150px_1fr]">
                     <NativeSelect name="platform" aria-label="Platform" options={PLATFORMS.map((p) => ({ value: p, label: PLATFORM_LABELS[p] }))} defaultValue="instagram" />
                     <Input name="url" type="url" placeholder="https://www.instagram.com/p/…" aria-label="Post link" required />
                   </div>
-                  <div className="grid gap-3 sm:grid-cols-[1fr_170px_auto]">
+                  <div className="grid gap-3 @lg:grid-cols-[1fr_170px_auto]">
                     <Input name="title" placeholder="Post title (optional)" aria-label="Post title" />
                     <Input name="published_on" type="date" aria-label="Publication date" />
                     <Submit>Add post</Submit>

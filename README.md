@@ -15,7 +15,7 @@ Data access uses the Supabase client only (no ORM), always under Row Level Secur
 2. Apply the database migrations in order: open **SQL Editor** in the Supabase dashboard, paste
    `supabase/migrations/20261202000100_foundation.sql` and run it, then do the same with
    `supabase/migrations/20261202000200_platform.sql` (it also creates the private `evidence` storage bucket), then
-   `supabase/migrations/20261202000300_invite_links.sql`.
+   `supabase/migrations/20261202000300_invite_links.sql`, then `supabase/migrations/20261202000400_campaign_media_invites.sql`.
    (Or, with the Supabase CLI: `npx supabase link --project-ref <ref>` then `npx supabase db push`.)
 3. In **Authentication → URL Configuration**, set the Site URL (e.g. `http://localhost:3000`) and add
    `http://localhost:3000/auth/callback` (plus your Vercel URL's `/auth/callback`) to the redirect URLs.

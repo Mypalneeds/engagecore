@@ -25,7 +25,7 @@ export const metadata: Metadata = { title: "Team" };
 export default async function TeamPage() {
   const ctx = await orgContext("admin", "members.manage");
   const supabase = await createClient();
-  const [teamRes, invRes, deptRes] = await Promise.all([
+  const [teamRes, invRes, deptRes, campRes] = await Promise.all([
     supabase.rpc("get_team", { p_org: ctx.orgId }),
     supabase
       .from("invitations")
@@ -34,7 +34,11 @@ export default async function TeamPage() {
       .eq("status", "pending")
       .order("created_at", { ascending: false }),
     supabase.from("departments").select("*").eq("organisation_id", ctx.orgId).order("name"),
+    supabase.from("campaigns").select("id, title, status").eq("organisation_id", ctx.orgId).in("status", ["draft", "active", "paused"]).order("starts_at", { ascending: false }),
   ]);
+  const campaignRows = (campRes.data ?? []) as { id: string; title: string; status: string }[];
+  const campaignOptions = campaignRows.map((c) => ({ value: c.id, label: c.status === "active" ? c.title : `${c.title} (${c.status})` }));
+  const campaignTitle = new Map(campaignRows.map((c) => [c.id, c.title]));
   const team = (teamRes.data ?? []) as TeamMember[];
   const allInvites = (invRes.data ?? []) as Invitation[];
   const now = Date.now();
@@ -68,7 +72,7 @@ export default async function TeamPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-5">
-            <PublicInviteForm departments={deptOptions} />
+            <PublicInviteForm departments={deptOptions} campaigns={campaignOptions} />
             {publicLinks.length ? (
               <ul className="divide-y border-t pt-2">
                 {publicLinks.map((inv) => (
@@ -79,7 +83,7 @@ export default async function TeamPage() {
                         {inv.max_uses && inv.uses >= inv.max_uses ? <Badge variant="warning" className="ml-2">Full</Badge> : null}
                       </p>
                       <p className="text-muted-foreground text-xs">
-                        {[inv.department_id ? deptName.get(inv.department_id) : null, `expires ${formatDate(inv.expires_at)}`].filter(Boolean).join(" · ")}
+                        {[inv.campaign_id ? `Campaign: ${campaignTitle.get(inv.campaign_id) ?? "ended"}` : null, inv.department_id ? deptName.get(inv.department_id) : null, `expires ${formatDate(inv.expires_at)}`].filter(Boolean).join(" · ")}
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
@@ -106,7 +110,7 @@ export default async function TeamPage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <InviteForm departments={deptOptions} roles={roleOptions} />
+            <InviteForm departments={deptOptions} roles={roleOptions} campaigns={campaignOptions} />
           </CardContent>
         </Card>
 
@@ -156,7 +160,7 @@ export default async function TeamPage() {
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium">{inv.full_name || inv.email || "Open invitation"}</p>
                     <p className="text-muted-foreground truncate text-xs">
-                      {[inv.email, ROLE_LABELS[inv.role], inv.department_id ? deptName.get(inv.department_id) : null, `expires ${formatDate(inv.expires_at)}`]
+                      {[inv.email, ROLE_LABELS[inv.role], inv.campaign_id ? `Campaign: ${campaignTitle.get(inv.campaign_id) ?? "ended"}` : null, inv.department_id ? deptName.get(inv.department_id) : null, `expires ${formatDate(inv.expires_at)}`]
                         .filter(Boolean)
                         .join(" · ")}
                     </p>
@@ -189,7 +193,7 @@ export default async function TeamPage() {
                 return (
                   <li key={m.member_id} className="py-4 first:pt-0 last:pb-0">
                     <ActionForm action={updateMember} hidden={{ member_id: m.member_id }}>
-                      <div className="grid gap-3 lg:grid-cols-[minmax(0,1.4fr)_repeat(4,minmax(0,1fr))_auto] lg:items-end">
+                      <div className="grid gap-3 @4xl:grid-cols-[minmax(0,1.4fr)_repeat(4,minmax(0,1fr))_auto] @4xl:items-end">
                         <div className="flex min-w-0 items-center gap-3">
                           <Initials name={m.full_name || m.email} />
                           <div className="min-w-0">

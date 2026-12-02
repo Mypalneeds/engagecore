@@ -10,6 +10,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { OrgRole } from "@/types/database";
 
 import { joinWithExistingAccount, joinWithNewAccount } from "./actions";
+import { CampaignPreview, type InviteCampaign } from "./campaign-preview";
 
 export const metadata: Metadata = { title: "Join your team" };
 
@@ -18,10 +19,13 @@ type Invite = { organisation_name: string; role: OrgRole; email: string | null; 
 export default async function JoinPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const supabase = await createClient();
-  const [{ data }, { data: auth }] = await Promise.all([
-    /^[a-f0-9]{48}$/.test(token) ? supabase.rpc("get_invitation", { p_token: token }) : Promise.resolve({ data: [] }),
+  const validToken = /^[a-f0-9]{48}$/.test(token);
+  const [{ data }, { data: auth }, { data: campaignData }] = await Promise.all([
+    validToken ? supabase.rpc("get_invitation", { p_token: token }) : Promise.resolve({ data: [] }),
     supabase.auth.getUser(),
+    validToken ? supabase.rpc("get_invitation_campaign", { p_token: token }) : Promise.resolve({ data: null }),
   ]);
+  const campaign = (campaignData ?? null) as InviteCampaign | null;
   const invite = ((data ?? []) as Invite[])[0];
 
   if (!invite?.valid) {
@@ -41,17 +45,18 @@ export default async function JoinPage({ params }: { params: Promise<{ token: st
         <p className="text-brand-orange text-sm font-bold tracking-widest uppercase">You&apos;re invited</p>
         <h1 className="text-3xl font-bold">Join {invite.organisation_name}</h1>
         <p className="text-muted-foreground">
-          You&apos;ll join as <span className="text-foreground font-medium">{ROLE_LABELS[invite.role]}</span>. Take part in
-          social media challenges, earn points and get recognised.
+          You&apos;ll join as <span className="text-foreground font-medium">{ROLE_LABELS[invite.role]}</span>.{" "}
+          {campaign ? "Here's the campaign you've been invited to." : "Take part in social media challenges, earn points and get recognised."}
         </p>
       </div>
+      {campaign ? <CampaignPreview c={campaign} /> : null}
 
       {user ? (
         <ActionForm action={joinWithExistingAccount} hidden={{ token }} className="grid gap-4">
           <p className="text-sm">
             Signed in as <span className="font-semibold">{user.email}</span>.
           </p>
-          <Submit size="lg" pendingText="Joining…">Accept invitation</Submit>
+          <Submit size="lg" pendingText="Joining…">{campaign ? "Join and open the campaign" : "Accept invitation"}</Submit>
         </ActionForm>
       ) : (
         <>
@@ -65,7 +70,7 @@ export default async function JoinPage({ params }: { params: Promise<{ token: st
               <Field label="Email" name="email" type="email" autoComplete="email" required />
             )}
             <Field label="Create a password" name="password" type="password" autoComplete="new-password" required hint="At least 8 characters, with a letter and a number." />
-            <Submit size="lg" pendingText="Creating account…">Create account and join</Submit>
+            <Submit size="lg" pendingText="Creating account…">{campaign ? "Create account and join the campaign" : "Create account and join"}</Submit>
           </ActionForm>
           <p className="text-muted-foreground text-center text-sm">
             Already have an EngageCore account?{" "}

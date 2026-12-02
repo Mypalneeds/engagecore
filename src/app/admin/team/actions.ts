@@ -11,6 +11,17 @@ import type { OrgRole } from "@/types/database";
 const ROLES: OrgRole[] = ["owner", "admin", "marketing_manager", "reviewer", "employee"];
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+type Ctx = NonNullable<Awaited<ReturnType<typeof actionContext>>>;
+
+/** Links an invitation to a campaign so the join page shows a preview. Revokes the invite if that fails. */
+async function attachCampaign(ctx: Ctx, invitationId: string, campaignId: string | null): Promise<string | null> {
+  if (!campaignId) return null;
+  const { error } = await ctx.supabase.rpc("attach_invitation_campaign", { p_invitation: invitationId, p_campaign: campaignId });
+  if (!error) return null;
+  await ctx.supabase.rpc("revoke_invitation", { p_invitation: invitationId });
+  return dbMessage(error);
+}
+
 function inviteUrl(token: string) {
   return `${publicEnv().NEXT_PUBLIC_SITE_URL.replace(/\/$/, "")}/join/${token}`;
 }
@@ -38,8 +49,10 @@ export async function inviteMember(_prev: ActionState, formData: FormData): Prom
     ],
   });
   if (error) return fail(dbMessage(error));
-  const created = (data ?? []) as { token: string }[];
+  const created = (data ?? []) as { id: string; token: string }[];
   if (!created.length) return fail("That person is already a member of your organisation.");
+  const attachError = await attachCampaign(ctx, created[0].id, uuid(formData, "campaign_id"));
+  if (attachError) return fail(attachError);
   revalidatePath("/admin/team");
   return ok("Invitation created. Copy the link below and send it to them.", { link: inviteUrl(created[0].token) });
 }
@@ -58,6 +71,8 @@ export async function createPublicInvite(_prev: ActionState, formData: FormData)
     p_max_uses: maxUses,
   });
   if (error) return fail(dbMessage(error));
+  const attachError = await attachCampaign(ctx, (data as { id: string }).id, uuid(formData, "campaign_id"));
+  if (attachError) return fail(attachError);
   revalidatePath("/admin/team");
   return ok("Public link created. Anyone with it can join as an employee until it expires or you revoke it.", {
     link: inviteUrl((data as { token: string }).token),

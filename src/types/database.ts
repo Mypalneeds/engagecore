@@ -69,6 +69,7 @@ export type Invitation = {
   is_public: boolean;
   max_uses: number | null;
   uses: number;
+  campaign_id: string | null;
   expires_at: string;
   accepted_at: string | null;
   created_at: string;
@@ -222,5 +223,17 @@ export type Notification = {
   body: string | null;
   link: string | null;
   read_at: string | null;
+  created_at: string;
+};
+
+export type CampaignMedia = {
+  id: string;
+  organisation_id: string;
+  campaign_id: string;
+  kind: "image" | "video" | "video_link";
+  storage_path: string | null;
+  url: string | null;
+  caption: string | null;
+  position: number;
   created_at: string;
 };

@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ExternalLink } from "lucide-react";
 
 import { CampaignBadge, SubmissionBadge } from "@/components/common/bits";
+import { CampaignMediaGallery, type MediaItem } from "@/components/common/campaign-media";
 import { PageHeader } from "@/components/dashboard/app-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -25,12 +26,14 @@ export default async function EmployeeCampaignPage({ params }: { params: Promise
   const { data: c } = await supabase.from("campaigns").select("*").eq("id", id).maybeSingle();
   if (!c) notFound();
   const campaign = c as Campaign;
-  const [postsRes, chRes, subsRes, accRes] = await Promise.all([
+  const [postsRes, chRes, subsRes, accRes, mediaRes] = await Promise.all([
     supabase.from("campaign_posts").select("*").eq("campaign_id", id).order("created_at"),
     supabase.from("challenges").select("*").eq("campaign_id", id).order("created_at"),
     supabase.from("submissions").select("*").eq("campaign_id", id).eq("user_id", ctx.userId).order("submitted_at", { ascending: false }),
     supabase.from("social_accounts").select("*").eq("organisation_id", ctx.orgId).eq("user_id", ctx.userId).eq("is_current", true),
+    supabase.from("campaign_media").select("kind, storage_path, url, caption").eq("campaign_id", id).order("position").order("created_at"),
   ]);
+  const media = (mediaRes.data ?? []) as MediaItem[];
   const posts = (postsRes.data ?? []) as CampaignPost[];
   const challenges = (chRes.data ?? []) as Challenge[];
   const subs = (subsRes.data ?? []) as Submission[];
@@ -61,9 +64,10 @@ export default async function EmployeeCampaignPage({ params }: { params: Promise
           </span>
         }
       />
-      {campaign.description || campaign.rules ? (
+      {media.length || campaign.description || campaign.rules ? (
         <Card className="mb-6">
-          <CardContent className="grid gap-3 text-sm">
+          <CardContent className="grid gap-4 text-sm">
+            {media.length ? <CampaignMediaGallery items={media} /> : null}
             {campaign.description ? <p className="whitespace-pre-line">{campaign.description}</p> : null}
             {campaign.rules ? (
               <div>
@@ -105,7 +109,7 @@ export default async function EmployeeCampaignPage({ params }: { params: Promise
                     Open the post on {PLATFORM_LABELS[post.platform]} <ExternalLink />
                   </a>
                 </Button>
-                <div className="grid gap-4 md:grid-cols-2">
+                <div className="grid gap-4 @xl:grid-cols-2">
                   {challenges
                     .filter((ch) => ch.post_id === post.id)
                     .map((ch) => {

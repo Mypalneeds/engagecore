@@ -225,3 +225,89 @@ export async function announceWinners(_prev: ActionState, formData: FormData): P
   revalidatePath("/admin/rewards");
   return ok(data ? `${data} winner${data === 1 ? "" : "s"} announced and notified.` : "No new winners: nobody has points for the open positions yet.");
 }
+
+// ---------------------------------------------------------------------------
+// Featured media (images, videos, video links)
+// ---------------------------------------------------------------------------
+const MEDIA_PATH = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(png|jpe?g|webp|gif|mp4|webm|mov)$/i;
+
+async function nextMediaPosition(ctx: NonNullable<Awaited<ReturnType<typeof actionContext>>>, campaignId: string) {
+  const { data } = await ctx.supabase.from("campaign_media").select("position").eq("campaign_id", campaignId).order("position", { ascending: false }).limit(1);
+  return ((data?.[0]?.position as number | undefined) ?? -1) + 1;
+}
+
+/** Called after the browser uploads a file to the campaign-media bucket. */
+export async function addUploadedMedia(input: { campaignId: string; path: string; kind: "image" | "video"; caption?: string }): Promise<ActionState> {
+  const ctx = await actionContext("campaigns.manage");
+  if (!ctx || !isUuidLike(input.campaignId)) return fail("Not allowed.");
+  if (!MEDIA_PATH.test(input.path) || !input.path.startsWith(`${ctx.orgId}/${input.campaignId}/`)) return fail("Invalid upload.");
+  if (input.kind !== "image" && input.kind !== "video") return fail("Invalid file type.");
+  const { error } = await ctx.supabase.from("campaign_media").insert({
+    organisation_id: ctx.orgId,
+    campaign_id: input.campaignId,
+    kind: input.kind,
+    storage_path: input.path,
+    caption: input.caption?.trim().slice(0, 200) || null,
+    position: await nextMediaPosition(ctx, input.campaignId),
+  });
+  if (error) {
+    await ctx.supabase.storage.from("campaign-media").remove([input.path]);
+    return fail(error.code === "42501" ? "This campaign can no longer be edited." : dbMessage(error));
+  }
+  revalidatePath(`/admin/campaigns/${input.campaignId}`);
+  return ok("Added.");
+}
+
+export async function addVideoLink(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await actionContext("campaigns.manage");
+  const campaignId = uuid(formData, "campaign_id");
+  if (!ctx || !campaignId) return fail("Not allowed.");
+  let url: URL;
+  try {
+    url = new URL(str(formData, "url"));
+  } catch {
+    return fail("Paste the full video link, starting with https://");
+  }
+  if (url.protocol !== "https:") return fail("The video link must start with https://");
+  const { error } = await ctx.supabase.from("campaign_media").insert({
+    organisation_id: ctx.orgId,
+    campaign_id: campaignId,
+    kind: "video_link",
+    url: url.toString(),
+    caption: optStr(formData, "caption")?.slice(0, 200) ?? null,
+    position: await nextMediaPosition(ctx, campaignId),
+  });
+  if (error) return fail(error.code === "42501" ? "This campaign can no longer be edited." : dbMessage(error));
+  revalidatePath(`/admin/campaigns/${campaignId}`);
+  return ok("Video link added.");
+}
+
+export async function deleteMedia(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await actionContext("campaigns.manage");
+  const id = uuid(formData, "id");
+  const campaignId = uuid(formData, "campaign_id");
+  if (!ctx || !id || !campaignId) return fail("Not allowed.");
+  const { data, error } = await ctx.supabase.from("campaign_media").delete().eq("id", id).select("storage_path");
+  if (error) return fail(dbMessage(error));
+  const path = (data?.[0]?.storage_path as string | null | undefined) ?? null;
+  if (path) await ctx.supabase.storage.from("campaign-media").remove([path]);
+  revalidatePath(`/admin/campaigns/${campaignId}`);
+  return ok("Removed.");
+}
+
+export async function makeCover(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await actionContext("campaigns.manage");
+  const id = uuid(formData, "id");
+  const campaignId = uuid(formData, "campaign_id");
+  if (!ctx || !id || !campaignId) return fail("Not allowed.");
+  const { data } = await ctx.supabase.from("campaign_media").select("position").eq("campaign_id", campaignId).order("position").limit(1);
+  const first = (data?.[0]?.position as number | undefined) ?? 0;
+  const { error } = await ctx.supabase.from("campaign_media").update({ position: first - 1 }).eq("id", id);
+  if (error) return fail(dbMessage(error));
+  revalidatePath(`/admin/campaigns/${campaignId}`);
+  return ok("Set as cover.");
+}
+
+function isUuidLike(v: string) {
+  return /^[0-9a-f-]{36}$/i.test(v);
+}

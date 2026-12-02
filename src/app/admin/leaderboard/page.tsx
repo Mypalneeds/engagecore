@@ -62,7 +62,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <ActionForm action={adjustPoints} resetOnSuccess className="grid gap-4 md:grid-cols-[1fr_8rem_1fr] md:items-end">
+            <ActionForm action={adjustPoints} resetOnSuccess className="grid gap-4 @2xl:grid-cols-[1fr_8rem_1fr] @2xl:items-end">
               <Field label="Team member" name="user">
                 <NativeSelect id="user" name="user" required options={members.map((m) => ({ value: m.user_id, label: `${m.full_name || m.email} (${m.total_points} pts)` }))} placeholder="Choose…" />
               </Field>
@@ -70,7 +70,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
               <Field label="Campaign (optional)" name="campaign">
                 <NativeSelect id="campaign" name="campaign" options={campaigns.map((c) => ({ value: c.id, label: c.title }))} placeholder="No campaign" />
               </Field>
-              <Field label="Reason" name="reason" required minLength={3} maxLength={300} placeholder="Why this adjustment is being made" className="md:col-span-2" />
+              <Field label="Reason" name="reason" required minLength={3} maxLength={300} placeholder="Why this adjustment is being made" className="@2xl:col-span-2" />
               <div><Submit>Apply adjustment</Submit></div>
             </ActionForm>
           </CardContent>

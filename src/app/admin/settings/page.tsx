@@ -37,7 +37,7 @@ export default async function SettingsPage() {
           <CardContent>
             <ActionForm action={saveOrganisation} className="grid gap-4">
               <Field label="Organisation name" name="name" defaultValue={org.name} required maxLength={120} />
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-4 @md:grid-cols-2">
                 <Field label="Business email" name="business_email" type="email" defaultValue={org.business_email} required />
                 <Field label="Contact person" name="contact_person" defaultValue={org.contact_person} required maxLength={120} />
                 <Field label="Industry" name="industry" defaultValue={org.industry ?? ""} maxLength={80} />
@@ -72,14 +72,14 @@ export default async function SettingsPage() {
                   </span>
                 </span>
               </label>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-4 @md:grid-cols-2">
                 <Field label="AI match threshold (%)" name="ai_match_threshold" type="number" min={50} max={100} defaultValue={org.ai_match_threshold} hint="At or above this confidence, a fully matching screenshot is “AI matched”." />
                 <Field label="Review threshold (%)" name="ai_review_threshold" type="number" min={0} max={100} defaultValue={org.ai_review_threshold} hint="Below this, the submission is flagged as low confidence for reviewers." />
               </div>
               <div>
                 <Label className="mb-2 block">Default points per activity</Label>
                 <p className="text-muted-foreground mb-3 text-xs">Pre-filled when you add a challenge. Each challenge can still set its own value.</p>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="grid grid-cols-2 gap-3 @lg:grid-cols-4">
                   {ACTIVITIES.map((a) => (
                     <Field
                       key={a}

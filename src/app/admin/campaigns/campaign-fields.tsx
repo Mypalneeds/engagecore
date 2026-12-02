@@ -19,7 +19,7 @@ export function CampaignFields({
 }) {
   return (
     <fieldset disabled={disabled} className="grid gap-4 disabled:opacity-80">
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 @md:grid-cols-2">
         <Field label="Campaign name" name="title" defaultValue={campaign?.title} placeholder="December Brand Engagement Challenge" required className="sm:col-span-2" />
         <Field label="Type" name="campaign_type">
           <NativeSelect

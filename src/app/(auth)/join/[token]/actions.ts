@@ -6,7 +6,16 @@ import { publicEnv } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 import { dbMessage, fail, str, type ActionState } from "@/lib/server/action";
 
-type InviteInfo = { organisation_name: string; email: string | null; valid: boolean };
+type InviteInfo = { organisation_name: string; email: string | null; role: string; valid: boolean };
+
+/** Where to land after joining: the invited campaign if there is one, otherwise the user's home. */
+async function landingFor(token: string, role: string | undefined): Promise<string> {
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("get_invitation_campaign", { p_token: token });
+  const id = (data as { id?: string } | null)?.id;
+  if (!id || !/^[0-9a-f-]{36}$/i.test(id)) return "/dashboard";
+  return role === "employee" ? `/employee/campaigns/${id}` : `/admin/campaigns/${id}`;
+}
 
 async function lookup(token: string): Promise<InviteInfo | null> {
   if (!/^[a-f0-9]{48}$/.test(token)) return null;
@@ -30,11 +39,12 @@ export async function joinWithNewAccount(_prev: ActionState, formData: FormData)
   }
 
   const supabase = await createClient();
+  const next = await landingFor(token, invite.role);
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
     options: {
-      emailRedirectTo: `${publicEnv().NEXT_PUBLIC_SITE_URL.replace(/\/$/, "")}/auth/callback?next=/dashboard`,
+      emailRedirectTo: `${publicEnv().NEXT_PUBLIC_SITE_URL.replace(/\/$/, "")}/auth/callback?next=${encodeURIComponent(next)}`,
       data: { signup_type: "invitation", full_name: fullName, invite_token: token },
     },
   });
@@ -44,13 +54,16 @@ export async function joinWithNewAccount(_prev: ActionState, formData: FormData)
     return fail("We couldn't create your account. Please try again.");
   }
   if (!data.session) redirect(`/check-email?${new URLSearchParams({ email, org: invite.organisation_name })}`);
-  redirect("/dashboard");
+  redirect(next);
 }
 
 export async function joinWithExistingAccount(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const token = str(formData, "token");
+  const invite = await lookup(token);
+  // Work out the landing page first: once accepted, a private invite is no longer valid to look up.
+  const next = invite?.valid ? await landingFor(token, invite.role) : "/dashboard";
   const supabase = await createClient();
   const { error } = await supabase.rpc("accept_invitation", { p_token: token });
   if (error) return fail(dbMessage(error, "We couldn't accept this invitation."));
-  redirect("/dashboard");
+  redirect(next);
 }
