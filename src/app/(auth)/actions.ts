@@ -39,8 +39,14 @@ export async function signIn(_prev: FormState, formData: FormData): Promise<Form
   const values = formValues(formData, ["password"]);
   if (!parsed.success) return { status: "error", fieldErrors: fieldErrors(parsed.error), values };
 
-  const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword(parsed.data);
+  let error: { code?: string } | null;
+  try {
+    const supabase = await createClient();
+    ({ error } = await supabase.auth.signInWithPassword(parsed.data));
+  } catch (err) {
+    console.error("signIn failed", err);
+    return { status: "error", message: "We couldn't reach the server. Please try again in a moment.", values };
+  }
   if (error) {
     const message =
       error.code === "email_not_confirmed"
@@ -58,30 +64,40 @@ export async function registerOrganisation(_prev: FormState, formData: FormData)
   if (!parsed.success) return { status: "error", fieldErrors: fieldErrors(parsed.error), values };
 
   const { organisationName, contactPerson, email, industry, companySize, password } = parsed.data;
-  const supabase = await createClient();
-  const { data, error } = await supabase.auth.signUp({
-    email,
-    password,
-    options: {
-      emailRedirectTo: `${siteUrl()}/auth/callback?next=/dashboard`,
-      // Read by the database sign-up trigger, which creates the workspace and owner membership.
-      data: {
-        signup_type: "organisation",
-        full_name: contactPerson,
-        organisation_name: organisationName,
-        industry,
-        company_size: companySize,
+  let result: Awaited<ReturnType<Awaited<ReturnType<typeof createClient>>["auth"]["signUp"]>>;
+  try {
+    const supabase = await createClient();
+    result = await supabase.auth.signUp({
+      email,
+      password,
+      options: {
+        emailRedirectTo: `${siteUrl()}/auth/callback?next=/dashboard`,
+        // Read by the database sign-up trigger, which creates the workspace and owner membership.
+        data: {
+          signup_type: "organisation",
+          full_name: contactPerson,
+          organisation_name: organisationName,
+          industry,
+          company_size: companySize,
+        },
       },
-    },
-  });
+    });
+  } catch (err) {
+    console.error("registerOrganisation failed", err);
+    return { status: "error", message: "We couldn't reach the server. Please try again in a moment.", values };
+  }
 
+  const { data, error } = result;
   if (error) {
+    console.error("registerOrganisation signUp error", error.code, error.message);
     const message =
       error.code === "user_already_exists"
         ? "An account with this email already exists. Try signing in instead."
         : error.code === "weak_password"
           ? "Please choose a stronger password."
-          : "We couldn't create your workspace. Please try again.";
+          : error.code === "over_email_send_rate_limit"
+            ? "Too many sign-up emails have been sent in the last hour. Please try again later."
+            : "We couldn't create your workspace. Please try again.";
     return { status: "error", message, values };
   }
 
