@@ -1,0 +1,36 @@
+import { z } from "zod";
+
+/**
+ * Public (browser-safe) configuration. Only the Supabase URL and anon key belong here:
+ * RLS is what protects data, and server-only secrets (Groq, service role) must never
+ * use the NEXT_PUBLIC_ prefix (PRD §18).
+ */
+const publicEnvSchema = z.object({
+  NEXT_PUBLIC_SUPABASE_URL: z.url({ message: "NEXT_PUBLIC_SUPABASE_URL must be your Supabase project URL" }),
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(20, "NEXT_PUBLIC_SUPABASE_ANON_KEY is missing"),
+  NEXT_PUBLIC_SITE_URL: z.url().default("http://localhost:3000"),
+});
+
+export type PublicEnv = z.infer<typeof publicEnvSchema>;
+
+let cached: PublicEnv | undefined;
+
+export function publicEnv(): PublicEnv {
+  if (cached) return cached;
+  const parsed = publicEnvSchema.safeParse({
+    // Referenced explicitly so Next.js inlines them into the browser bundle.
+    NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+    NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL || undefined,
+  });
+  if (!parsed.success) {
+    const issues = parsed.error.issues.map((i) => `- ${i.path.join(".")}: ${i.message}`).join("\n");
+    throw new Error(`Invalid environment configuration. Copy .env.example to .env.local.\n${issues}`);
+  }
+  cached = parsed.data;
+  return cached;
+}
+
+export function isSupabaseConfigured(): boolean {
+  return Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
+}

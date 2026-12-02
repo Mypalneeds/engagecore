@@ -1,0 +1,91 @@
+import "server-only";
+
+import { cache } from "react";
+import { redirect } from "next/navigation";
+
+import { createClient } from "@/lib/supabase/server";
+import { AREA_HOME, areaForRole, type AppArea } from "@/lib/permissions/roles";
+import type { Database, OrgRole } from "@/types/database";
+
+type Organisation = Database["public"]["Tables"]["organisations"]["Row"];
+type Profile = Database["public"]["Tables"]["profiles"]["Row"];
+type MemberStatus = Database["public"]["Enums"]["member_status"];
+
+export type Membership = {
+  role: OrgRole;
+  status: MemberStatus;
+  organisation: Pick<Organisation, "id" | "name" | "slug" | "status">;
+};
+
+export type SessionContext = {
+  userId: string;
+  email: string;
+  profile: Profile | null;
+  isSuperAdmin: boolean;
+  memberships: Membership[];
+  /** The membership the user is currently working in (first usable one for V1). */
+  activeMembership: Membership | null;
+};
+
+/** Loads who the user is and what they belong to. Cached per request. */
+export const getSessionContext = cache(async (): Promise<SessionContext | null> => {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return null;
+
+  const [profileRes, adminRes, membershipsRes] = await Promise.all([
+    supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
+    supabase.from("platform_admins").select("user_id").eq("user_id", user.id).maybeSingle(),
+    supabase
+      .from("organisation_members")
+      .select("role, status, created_at, organisation:organisations!inner(id, name, slug, status)")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: true }),
+  ]);
+
+  if (membershipsRes.error) throw membershipsRes.error;
+
+  const memberships: Membership[] = (membershipsRes.data ?? []).map((m) => ({
+    role: m.role,
+    status: m.status,
+    organisation: m.organisation,
+  }));
+
+  const activeMembership =
+    memberships.find((m) => m.status === "active" && m.organisation.status === "active") ?? null;
+
+  return {
+    userId: user.id,
+    email: user.email ?? "",
+    profile: profileRes.data ?? null,
+    isSuperAdmin: Boolean(adminRes.data),
+    memberships,
+    activeMembership,
+  };
+});
+
+/** Where a signed-in user should land. */
+export function homeFor(ctx: SessionContext): string {
+  if (ctx.activeMembership) return AREA_HOME[areaForRole(ctx.activeMembership.role)];
+  if (ctx.isSuperAdmin) return AREA_HOME["super-admin"];
+  return "/access";
+}
+
+/**
+ * Server-side guard for an application area. Call at the top of each area layout/page.
+ * Redirects instead of rendering when the user may not be there.
+ */
+export async function requireArea(area: AppArea): Promise<SessionContext & { area: AppArea }> {
+  const ctx = await getSessionContext();
+  if (!ctx) redirect(`/login?next=${encodeURIComponent(AREA_HOME[area])}`);
+
+  const allowed =
+    area === "super-admin"
+      ? ctx.isSuperAdmin
+      : ctx.activeMembership !== null && areaForRole(ctx.activeMembership.role) === area;
+
+  if (!allowed) redirect(homeFor(ctx));
+  return { ...ctx, area };
+}

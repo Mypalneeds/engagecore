@@ -1,26 +1,148 @@
 @import "tailwindcss";
+@import "tw-animate-css";
 
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * EngageCore design tokens (PRD §4.4–4.6).
+ * Raw brand colours live in :root as --ec-*; semantic shadcn/ui tokens map onto them.
+ * Use semantic utilities in components (bg-primary, text-muted-foreground, bg-success…),
+ * and brand utilities (bg-brand-blue, text-brand-navy…) only for marketing/brand surfaces.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Brand palette */
+  --ec-engage-blue: #2563eb;
+  --ec-core-orange: #f97316;
+  --ec-deep-navy: #101828;
+  --ec-soft-blue: #eff6ff;
+  --ec-soft-orange: #fff7ed;
+  --ec-white: #ffffff;
+  --ec-neutral-grey: #667085;
+  --ec-border-grey: #eaecf0;
+  --ec-success-green: #16a34a;
+  --ec-warning-amber: #d97706;
+  --ec-error-red: #dc2626;
+
+  /* Semantic tokens (shadcn/ui contract) */
+  --radius: 0.75rem;
+  --background: var(--ec-white);
+  --foreground: var(--ec-deep-navy);
+  --card: var(--ec-white);
+  --card-foreground: var(--ec-deep-navy);
+  --popover: var(--ec-white);
+  --popover-foreground: var(--ec-deep-navy);
+  --primary: var(--ec-engage-blue);
+  --primary-foreground: var(--ec-white);
+  --secondary: var(--ec-soft-blue);
+  --secondary-foreground: #1d4ed8;
+  --muted: #f9fafb;
+  --muted-foreground: var(--ec-neutral-grey);
+  --accent: var(--ec-soft-blue);
+  --accent-foreground: var(--ec-deep-navy);
+  --highlight: var(--ec-core-orange);
+  --highlight-foreground: var(--ec-white);
+  --highlight-soft: var(--ec-soft-orange);
+  --destructive: var(--ec-error-red);
+  --destructive-foreground: var(--ec-white);
+  --success: var(--ec-success-green);
+  --success-soft: #f0fdf4;
+  --warning: var(--ec-warning-amber);
+  --warning-soft: #fffbeb;
+  --danger-soft: #fef2f2;
+  --border: var(--ec-border-grey);
+  --input: #d0d5dd;
+  --ring: var(--ec-engage-blue);
+
+  --sidebar: var(--ec-deep-navy);
+  --sidebar-foreground: #d0d5dd;
+  --sidebar-primary: var(--ec-engage-blue);
+  --sidebar-primary-foreground: var(--ec-white);
+  --sidebar-accent: #1d2939;
+  --sidebar-accent-foreground: var(--ec-white);
+  --sidebar-border: #1d2939;
+  --sidebar-ring: var(--ec-engage-blue);
+
+  --chart-1: var(--ec-engage-blue);
+  --chart-2: var(--ec-core-orange);
+  --chart-3: var(--ec-success-green);
+  --chart-4: var(--ec-warning-amber);
+  --chart-5: var(--ec-neutral-grey);
 }
 
 @theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-manrope), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  --color-brand-blue: var(--ec-engage-blue);
+  --color-brand-orange: var(--ec-core-orange);
+  --color-brand-navy: var(--ec-deep-navy);
+  --color-brand-soft-blue: var(--ec-soft-blue);
+  --color-brand-soft-orange: var(--ec-soft-orange);
+  --color-brand-grey: var(--ec-neutral-grey);
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-highlight: var(--highlight);
+  --color-highlight-foreground: var(--highlight-foreground);
+  --color-highlight-soft: var(--highlight-soft);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger-soft: var(--danger-soft);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+
+  --shadow-card: 0 1px 2px 0 rgb(16 24 40 / 0.05), 0 1px 3px 0 rgb(16 24 40 / 0.06);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
   }
-}
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-display tracking-tight;
+  }
 }
