@@ -35,15 +35,22 @@ export const getSessionContext = cache(async (): Promise<SessionContext | null> 
   } = await supabase.auth.getUser();
   if (!user) return null;
 
-  const [profileRes, adminRes, membershipsRes] = await Promise.all([
-    supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
-    supabase.from("platform_admins").select("user_id").eq("user_id", user.id).maybeSingle(),
+  const membershipQuery = (columns: string) =>
     supabase
       .from("organisation_members")
-      .select("role, status, created_at, organisation:organisations!inner(id, name, slug, status, brand_color, logo_path)")
+      .select(`role, status, created_at, organisation:organisations!inner(${columns})`)
       .eq("user_id", user.id)
-      .order("created_at", { ascending: true }),
+      .order("created_at", { ascending: true });
+  const [profileRes, adminRes, firstMemberships] = await Promise.all([
+    supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
+    supabase.from("platform_admins").select("user_id").eq("user_id", user.id).maybeSingle(),
+    membershipQuery("id, name, slug, status, brand_color, logo_path"),
   ]);
+  // Before the branding migration has been run, fall back to the columns that always exist.
+  const membershipsRes =
+    firstMemberships.error?.code === "42703" || firstMemberships.error?.code === "PGRST204"
+      ? await membershipQuery("id, name, slug, status")
+      : firstMemberships;
 
   if (membershipsRes.error) throw membershipsRes.error;
 
