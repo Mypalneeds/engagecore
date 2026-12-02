@@ -17,7 +17,7 @@ Data access uses the Supabase client only (no ORM), always under Row Level Secur
    (Or, with the Supabase CLI: `npx supabase link --project-ref <ref>` then `npx supabase db push`.)
 3. In **Authentication → URL Configuration**, set the Site URL (e.g. `http://localhost:3000`) and add
    `http://localhost:3000/auth/callback` (plus your Vercel URL's `/auth/callback`) to the redirect URLs.
-4. Copy `.env.example` to `.env.local` and fill in the Project URL and anon key from **Project Settings → API**.
+4. Copy `.env.example` to `.env.local` and fill in the Project URL and publishable key (Connect menu, or **Project Settings → API Keys**).
 5. `npm install` then `npm run dev`, and open http://localhost:3000.
 
 ### Making someone a super admin
