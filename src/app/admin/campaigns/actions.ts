@@ -41,13 +41,14 @@ export async function createCampaign(_prev: ActionState, formData: FormData): Pr
   if (!ctx) return fail("You don't have permission to create campaigns.");
   const f = await campaignFields(formData, await orgTimeZone(ctx));
   if ("error" in f) return fail(f.error!);
-  const { data, error } = await ctx.supabase
+  // The id is generated here instead of read back with RETURNING: the read-back is checked against the
+  // SELECT policy, whose helper can't see a row inserted in the same statement, so Postgres rejects it.
+  const id = crypto.randomUUID();
+  const { error } = await ctx.supabase
     .from("campaigns")
-    .insert({ ...f.values, organisation_id: ctx.orgId, created_by: ctx.userId })
-    .select("id")
-    .single();
+    .insert({ id, ...f.values, organisation_id: ctx.orgId, created_by: ctx.userId });
   if (error) return fail(dbMessage(error));
-  redirect(`/admin/campaigns/${data.id}`);
+  redirect(`/admin/campaigns/${id}`);
 }
 
 export async function updateCampaign(_prev: ActionState, formData: FormData): Promise<ActionState> {
