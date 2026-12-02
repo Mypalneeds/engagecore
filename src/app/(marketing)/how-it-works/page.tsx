@@ -3,7 +3,7 @@ import Image from "next/image";
 import { Check } from "lucide-react";
 
 import { Reveal } from "@/components/marketing/reveal";
-import { Eyebrow, FinalCta, GradientText, HowItWorks, PageHero } from "@/components/marketing/sections";
+import { Eyebrow, FinalCta, Accent, HowItWorks, PageHero } from "@/components/marketing/sections";
 
 export const metadata: Metadata = { title: "How it works", description: "From post to podium in five steps." };
 
@@ -46,25 +46,23 @@ const DETAIL = [
 export default function HowItWorksPage() {
   return (
     <>
-      <PageHero eyebrow="How it works" title={<>From post to <GradientText>podium</GradientText></>} body="Here's what happens from the moment you publish a campaign to the moment you announce the winners." />
+      <PageHero eyebrow="How it works" title={<>From post to <Accent>podium</Accent></>} body="Here's what happens from the moment you publish a campaign to the moment you announce the winners." />
       <HowItWorks withHeading={false} />
       <section className="mx-auto grid max-w-6xl gap-20 px-4 py-20 sm:px-6 sm:py-28">
         {DETAIL.map((d, i) => (
           <div key={d.title} className="grid items-center gap-10 lg:grid-cols-2">
             <Reveal className={i % 2 ? "lg:order-2" : ""}>
-              <div className="relative aspect-[4/3] overflow-hidden rounded-3xl shadow-2xl">
+              <div className="relative aspect-[3/2] overflow-hidden rounded-2xl border shadow-[0_24px_60px_-24px_rgba(16,24,40,0.25)]">
                 <Image src={d.image} alt="" fill sizes="(min-width: 1024px) 50vw, 100vw" className="object-cover" />
               </div>
             </Reveal>
             <Reveal delay={120}>
               <Eyebrow>{d.eyebrow}</Eyebrow>
-              <h2 className="mt-3 text-3xl font-extrabold">{d.title}</h2>
+              <h2 className="text-brand-navy mt-3 text-3xl font-bold">{d.title}</h2>
               <ul className="mt-6 grid gap-3">
                 {d.points.map((p) => (
                   <li key={p} className="flex gap-3">
-                    <span className="bg-primary mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full text-white">
-                      <Check className="size-3.5" />
-                    </span>
+                    <Check className="text-primary mt-1 size-4 shrink-0" aria-hidden />
                     <span>{p}</span>
                   </li>
                 ))}

@@ -1,4 +1,4 @@
-import { Audiences, BeforeAfter, FaqSection, FeatureBento, FinalCta, Hero, HowItWorks, NumbersBand } from "@/components/marketing/sections";
+import { Audiences, BeforeAfter, FaqSection, Features, FinalCta, Hero, HowItWorks, NumbersBand } from "@/components/marketing/sections";
 
 export default function HomePage() {
   return (
@@ -6,7 +6,7 @@ export default function HomePage() {
       <Hero />
       <BeforeAfter />
       <HowItWorks />
-      <FeatureBento />
+      <Features />
       <NumbersBand />
       <Audiences />
       <FaqSection />

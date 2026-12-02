@@ -24,7 +24,7 @@ export function SiteHeader({ logo }: { logo: React.ReactNode }) {
   }, []);
 
   return (
-    <header className={cn("sticky top-0 z-40 transition-all", scrolled || open ? "border-b bg-white/90 shadow-sm backdrop-blur-md" : "bg-white/70 backdrop-blur")}>
+    <header className={cn("sticky top-0 z-40 transition-all", scrolled || open ? "border-b bg-white/95 backdrop-blur" : "border-b border-transparent bg-white")}>
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
         {logo}
         <nav className="hidden items-center gap-1 md:flex" aria-label="Main">
@@ -33,8 +33,8 @@ export function SiteHeader({ logo }: { logo: React.ReactNode }) {
               key={l.href}
               href={l.href}
               className={cn(
-                "rounded-full px-3 py-1.5 text-sm font-medium transition-colors",
-                pathname === l.href ? "bg-secondary text-primary" : "text-muted-foreground hover:text-foreground hover:bg-muted",
+                "px-3 py-1.5 text-sm font-medium transition-colors",
+                pathname === l.href ? "text-primary" : "text-muted-foreground hover:text-brand-navy",
               )}
             >
               {l.label}
@@ -45,7 +45,7 @@ export function SiteHeader({ logo }: { logo: React.ReactNode }) {
           <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex">
             <Link href="/login">Sign in</Link>
           </Button>
-          <Button asChild size="sm" className="rounded-full">
+          <Button asChild size="sm">
             <Link href="/register">Get started</Link>
           </Button>
           <button
