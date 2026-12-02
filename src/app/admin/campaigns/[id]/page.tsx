@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Download, ExternalLink, Star, Trash2 } from "lucide-react";
+import { Download, ExternalLink, Globe, Star, Trash2 } from "lucide-react";
 
 import { ActionForm, ConfirmSubmit, Submit } from "@/components/common/action-form";
 import { CampaignBadge, EmptyState, Field, StatTile } from "@/components/common/bits";
 import { MediaTile } from "@/components/common/campaign-media";
+import { CopyButton } from "@/components/common/copy-button";
+import { publicEnv } from "@/lib/env";
 import { PageHeader } from "@/components/dashboard/app-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -47,6 +49,7 @@ import {
   addVideoLink,
   deleteMedia,
   makeCover,
+  setCampaignPublic,
   addReward,
   announceWinners,
   deleteChallenge,
@@ -100,6 +103,8 @@ export default async function CampaignDetailPage({ params }: { params: Promise<{
   const points = { ...DEFAULT_POINTS, ...(org?.default_points ?? {}) };
   const hidden = { campaign_id: campaign.id };
   const media = (mediaRes.data ?? []) as CampaignMedia[];
+  const publicUrl = campaign.public_slug ? `${publicEnv().NEXT_PUBLIC_SITE_URL.replace(/\/$/, "")}/c/${campaign.public_slug}` : null;
+  const closedForEdits = campaign.status === "completed" || campaign.status === "cancelled";
   const clickRows = (clickRes.data ?? []) as { post_id: string; clicks: number; clickers: number }[];
   const clicksByPost = new Map(clickRows.map((r) => [r.post_id, r]));
   const totalClicks = clickRows.reduce((a, r) => a + Number(r.clicks), 0);
@@ -183,6 +188,49 @@ export default async function CampaignDetailPage({ params }: { params: Promise<{
                 </ActionForm>
               ))}
             </div>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {manage ? (
+        <Card className="mb-6 gap-3 py-5">
+          <CardContent className="grid gap-3">
+            <div className="flex flex-col gap-3 @lg:flex-row @lg:items-center @lg:justify-between">
+              <div className="flex items-start gap-3">
+                <Globe className={campaign.is_public ? "text-primary mt-0.5 size-5 shrink-0" : "text-muted-foreground mt-0.5 size-5 shrink-0"} aria-hidden />
+                <div>
+                  <p className="font-semibold">{campaign.is_public ? "Open to the public" : "Staff only"}</p>
+                  <p className="text-muted-foreground text-sm">
+                    {campaign.is_public
+                      ? "Anyone with the link can see this campaign, sign up and take part. Public participants only see your public campaigns."
+                      : "Only your team can see this campaign. Open it to the public to share it with customers, fans or ambassadors."}
+                  </p>
+                </div>
+              </div>
+              {!closedForEdits ? (
+                <ActionForm action={setCampaignPublic} hidden={{ ...hidden, public: campaign.is_public ? "false" : "true" }} inlineMessage className="shrink-0">
+                  {campaign.is_public ? (
+                    <ConfirmSubmit size="sm" variant="outline" confirm="Make this campaign staff only? The public page stops working; people who already joined keep their points.">
+                      Make staff only
+                    </ConfirmSubmit>
+                  ) : (
+                    <Submit size="sm">Open to the public</Submit>
+                  )}
+                </ActionForm>
+              ) : null}
+            </div>
+            {campaign.is_public && publicUrl ? (
+              <div className="bg-secondary flex flex-col gap-2 rounded-lg p-3 sm:flex-row sm:items-center">
+                <code className="min-w-0 flex-1 truncate text-xs">{publicUrl}</code>
+                <CopyButton value={publicUrl} />
+                <Button asChild variant="ghost" size="sm">
+                  <a href={publicUrl} target="_blank" rel="noopener noreferrer">Preview <ExternalLink /></a>
+                </Button>
+              </div>
+            ) : null}
+            {campaign.is_public && campaign.status === "draft" ? (
+              <p className="text-warning text-sm">The public page goes live when you publish the campaign.</p>
+            ) : null}
           </CardContent>
         </Card>
       ) : null}

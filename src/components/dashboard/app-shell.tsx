@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Bell, LogOut } from "lucide-react";
 
 import { signOut } from "@/app/(auth)/actions";
+import { switchWorkspace } from "@/lib/auth/workspace-actions";
 import { Logo } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 
@@ -17,11 +18,13 @@ type AppShellProps = {
   unread?: number;
   user: { name: string; email: string; roleLabel: string };
   workspaceName: string;
+  /** Other organisations the user belongs to, for switching. */
+  workspaces?: { id: string; name: string; roleLabel: string }[];
   children: React.ReactNode;
 };
 
 /** Shared layout for the organisation, employee and super-admin areas. Mobile-first. */
-export function AppShell({ nav, homeHref, notificationsHref, unread = 0, user, workspaceName, children }: AppShellProps) {
+export function AppShell({ nav, homeHref, notificationsHref, unread = 0, user, workspaceName, workspaces = [], children }: AppShellProps) {
   const initials =
     user.name
       .split(/\s+/)
@@ -43,7 +46,27 @@ export function AppShell({ nav, homeHref, notificationsHref, unread = 0, user, w
 
   const body = (
     <>
-      <p className="truncate px-5 pb-3 text-xs font-semibold tracking-wider text-white/50 uppercase">{workspaceName}</p>
+      {workspaces.length ? (
+        <details className="group mx-3 mb-3 rounded-lg">
+          <summary className="hover:bg-sidebar-accent flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs font-semibold tracking-wider text-white/60 uppercase [&::-webkit-details-marker]:hidden">
+            <span className="truncate">{workspaceName}</span>
+            <span className="text-[10px] normal-case group-open:hidden">Switch</span>
+          </summary>
+          <div className="mt-1 grid gap-1">
+            {workspaces.map((w) => (
+              <form key={w.id} action={switchWorkspace}>
+                <input type="hidden" name="org" value={w.id} />
+                <button type="submit" className="hover:bg-sidebar-accent w-full rounded-lg px-2 py-1.5 text-left text-sm text-white/85">
+                  <span className="block truncate">{w.name}</span>
+                  <span className="block truncate text-xs text-white/50">{w.roleLabel}</span>
+                </button>
+              </form>
+            ))}
+          </div>
+        </details>
+      ) : (
+        <p className="truncate px-5 pb-3 text-xs font-semibold tracking-wider text-white/50 uppercase">{workspaceName}</p>
+      )}
       <nav className="flex-1 space-y-1 overflow-y-auto px-3" aria-label="Main">
         <NavLinks items={nav} />
       </nav>

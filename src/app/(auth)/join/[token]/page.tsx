@@ -10,7 +10,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { OrgRole } from "@/types/database";
 
 import { joinWithExistingAccount, joinWithNewAccount } from "./actions";
-import { CampaignPreview, type InviteCampaign } from "./campaign-preview";
+import { CampaignPreview, type InviteCampaign } from "@/components/common/campaign-preview";
 
 export const metadata: Metadata = { title: "Join your team" };
 

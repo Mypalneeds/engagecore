@@ -1,7 +1,7 @@
 import { AppShell } from "@/components/dashboard/app-shell";
 import { navFor } from "@/components/dashboard/area-nav";
 import { ROLE_LABELS } from "@/lib/permissions/roles";
-import { orgContext, unreadCount } from "@/lib/server/org";
+import { orgContext, otherWorkspaces, unreadCount } from "@/lib/server/org";
 import { createClient } from "@/lib/supabase/server";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -22,6 +22,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       notificationsHref="/admin/notifications"
       unread={unread}
       workspaceName={ctx.orgName}
+      workspaces={otherWorkspaces(ctx)}
       user={{ name: ctx.profile?.full_name ?? "", email: ctx.email, roleLabel: ROLE_LABELS[ctx.role] }}
     >
       {children}

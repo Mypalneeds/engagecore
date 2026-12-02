@@ -47,7 +47,7 @@ export default async function TeamPage() {
   const departments = (deptRes.data ?? []) as Department[];
   const deptOptions = departments.map((d) => ({ value: d.id, label: d.name }));
   const roleOptions = (Object.keys(ROLE_LABELS) as OrgRole[])
-    .filter((r) => ctx.role === "owner" || r !== "owner")
+    .filter((r) => r !== "participant" && (ctx.role === "owner" || r !== "owner"))
     .map((r) => ({ value: r, label: ROLE_LABELS[r] }));
   const base = publicEnv().NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
   const deptName = new Map(departments.map((d) => [d.id, d.name]));
@@ -57,7 +57,7 @@ export default async function TeamPage() {
     <>
       <PageHeader
         title="Team"
-        description={`${team.filter((m) => m.status === "active").length} active members · ${invitations.length} pending invitations · ${publicLinks.length} public links`}
+        description={`${team.filter((m) => m.status === "active" && m.role !== "participant").length} active staff · ${team.filter((m) => m.role === "participant").length} public participants · ${invitations.length} pending invitations · ${publicLinks.length} public links`}
       />
 
       <div className="grid gap-6 xl:grid-cols-2">

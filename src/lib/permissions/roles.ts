@@ -9,6 +9,7 @@ export const ROLE_LABELS: Record<OrgRole, string> = {
   marketing_manager: "Marketing Manager",
   reviewer: "Reviewer",
   employee: "Employee",
+  participant: "Public participant",
 };
 
 /** Roles that work in the organisation dashboard. Everyone else is an employee. */
@@ -23,7 +24,7 @@ export const CAPABILITIES = {
   "members.manage": ["owner", "admin"],
   "campaigns.manage": ["owner", "admin", "marketing_manager"],
   "submissions.review": ["owner", "admin", "marketing_manager", "reviewer"],
-  "campaigns.participate": ["employee"],
+  "campaigns.participate": ["employee", "participant"],
 } as const satisfies Record<string, readonly OrgRole[]>;
 
 export type Capability = keyof typeof CAPABILITIES;

@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 
+import { setWorkspaceCookie } from "@/lib/auth/workspace-actions";
 import { publicEnv } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 import { dbMessage, fail, str, type ActionState } from "@/lib/server/action";
@@ -63,7 +64,8 @@ export async function joinWithExistingAccount(_prev: ActionState, formData: Form
   // Work out the landing page first: once accepted, a private invite is no longer valid to look up.
   const next = invite?.valid ? await landingFor(token, invite.role) : "/dashboard";
   const supabase = await createClient();
-  const { error } = await supabase.rpc("accept_invitation", { p_token: token });
+  const { data: orgId, error } = await supabase.rpc("accept_invitation", { p_token: token });
   if (error) return fail(dbMessage(error, "We couldn't accept this invitation."));
+  if (typeof orgId === "string") await setWorkspaceCookie(orgId);
   redirect(next);
 }

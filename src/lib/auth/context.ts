@@ -1,11 +1,15 @@
 import "server-only";
 
 import { cache } from "react";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { createClient } from "@/lib/supabase/server";
 import { AREA_HOME, areaForRole, type AppArea } from "@/lib/permissions/roles";
 import type { MemberStatus, Organisation, OrgRole, Profile } from "@/types/database";
+
+/** Cookie holding the organisation the user chose to work in (only ever matched against their own memberships). */
+export const WORKSPACE_COOKIE = "ec_org";
 
 export type Membership = {
   role: OrgRole;
@@ -19,7 +23,7 @@ export type SessionContext = {
   profile: Profile | null;
   isSuperAdmin: boolean;
   memberships: Membership[];
-  /** The membership the user is currently working in (first usable one for V1). */
+  /** The membership the user is working in: their chosen workspace, else the first usable one. */
   activeMembership: Membership | null;
 };
 
@@ -50,8 +54,9 @@ export const getSessionContext = cache(async (): Promise<SessionContext | null> 
     organisation: m.organisation,
   }));
 
-  const activeMembership =
-    memberships.find((m) => m.status === "active" && m.organisation.status === "active") ?? null;
+  const usable = memberships.filter((m) => m.status === "active" && m.organisation.status === "active");
+  const preferred = (await cookies()).get(WORKSPACE_COOKIE)?.value;
+  const activeMembership = usable.find((m) => m.organisation.id === preferred) ?? usable[0] ?? null;
 
   return {
     userId: user.id,

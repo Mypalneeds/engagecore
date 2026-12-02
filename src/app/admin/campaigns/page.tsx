@@ -4,6 +4,7 @@ import { ChevronRight, Plus } from "lucide-react";
 
 import { ActionForm, Submit } from "@/components/common/action-form";
 import { CampaignBadge, EmptyState } from "@/components/common/bits";
+import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/dashboard/app-shell";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { isoToZonedDay } from "@/lib/dates";
@@ -75,6 +76,7 @@ export default async function CampaignsPage() {
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="font-display truncate font-semibold">{c.title}</p>
                       <CampaignBadge status={c.status} />
+                      {c.is_public ? <Badge variant="outline">Public</Badge> : null}
                     </div>
                     <p className="text-muted-foreground mt-1 text-sm">
                       {CAMPAIGN_TYPE_LABELS[c.campaign_type]} · {formatDate(c.starts_at)} – {formatDate(c.ends_at)} ·{" "}

@@ -4,7 +4,7 @@
  */
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
-export type OrgRole = "owner" | "admin" | "marketing_manager" | "reviewer" | "employee";
+export type OrgRole = "owner" | "admin" | "marketing_manager" | "reviewer" | "employee" | "participant";
 export type OrgStatus = "active" | "suspended";
 export type MemberStatus = "active" | "inactive";
 export type CompanySize = "1-10" | "11-50" | "51-200" | "201-500" | "501-1000" | "1000+";
@@ -117,6 +117,8 @@ export type Campaign = {
   starts_at: string;
   ends_at: string;
   department_ids: string[];
+  is_public: boolean;
+  public_slug: string | null;
   published_at: string | null;
   created_at: string;
 };

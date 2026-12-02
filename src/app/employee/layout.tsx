@@ -1,7 +1,7 @@
 import { AppShell } from "@/components/dashboard/app-shell";
 import { navFor } from "@/components/dashboard/area-nav";
 import { ROLE_LABELS } from "@/lib/permissions/roles";
-import { orgContext, unreadCount } from "@/lib/server/org";
+import { orgContext, otherWorkspaces, unreadCount } from "@/lib/server/org";
 
 export default async function EmployeeLayout({ children }: { children: React.ReactNode }) {
   const ctx = await orgContext("employee");
@@ -13,6 +13,7 @@ export default async function EmployeeLayout({ children }: { children: React.Rea
       notificationsHref="/employee/notifications"
       unread={unread}
       workspaceName={ctx.orgName}
+      workspaces={otherWorkspaces(ctx)}
       user={{ name: ctx.profile?.full_name ?? "", email: ctx.email, roleLabel: ROLE_LABELS[ctx.role] }}
     >
       {children}

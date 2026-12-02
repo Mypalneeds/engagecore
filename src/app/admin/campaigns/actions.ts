@@ -311,3 +311,15 @@ export async function makeCover(_prev: ActionState, formData: FormData): Promise
 function isUuidLike(v: string) {
   return /^[0-9a-f-]{36}$/i.test(v);
 }
+
+export async function setCampaignPublic(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await actionContext("campaigns.manage");
+  const campaignId = uuid(formData, "campaign_id");
+  if (!ctx || !campaignId) return fail("Not allowed.");
+  const makePublic = str(formData, "public") === "true";
+  const { error } = await ctx.supabase.rpc("set_campaign_public", { p_campaign: campaignId, p_public: makePublic });
+  if (error) return fail(dbMessage(error));
+  revalidatePath(`/admin/campaigns/${campaignId}`);
+  revalidatePath("/admin/campaigns");
+  return ok(makePublic ? "This campaign is now open to the public." : "This campaign is now staff only.");
+}
