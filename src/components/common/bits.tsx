@@ -33,13 +33,19 @@ export function StatTile({ label, value, hint, icon: Icon, tone = "default" }: {
   tone?: "default" | "blue" | "orange" | "green";
 }) {
   const toneClass = {
-    default: "bg-muted text-muted-foreground",
-    blue: "bg-secondary text-primary",
-    orange: "bg-highlight-soft text-highlight",
-    green: "bg-success-soft text-success",
+    default: "bg-brand-navy text-white",
+    blue: "bg-primary text-white",
+    orange: "bg-highlight text-white",
+    green: "bg-success text-white",
+  }[tone];
+  const surface = {
+    default: "border-t-brand-navy",
+    blue: "bg-secondary border-blue-100 border-t-primary",
+    orange: "bg-highlight-soft border-orange-100 border-t-highlight",
+    green: "bg-success-soft border-green-100 border-t-success",
   }[tone];
   return (
-    <Card className="gap-0 py-5">
+    <Card className={cn("gap-0 border-t-4 py-5", surface)}>
       <CardContent className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-muted-foreground text-sm">{label}</p>
@@ -47,7 +53,7 @@ export function StatTile({ label, value, hint, icon: Icon, tone = "default" }: {
           {hint ? <p className="text-muted-foreground mt-1 text-xs">{hint}</p> : null}
         </div>
         {Icon ? (
-          <div className={cn("flex size-10 shrink-0 items-center justify-center rounded-lg", toneClass)}>
+          <div className={cn("flex size-11 shrink-0 items-center justify-center rounded-xl shadow-sm", toneClass)}>
             <Icon className="size-5" aria-hidden />
           </div>
         ) : null}
@@ -58,7 +64,7 @@ export function StatTile({ label, value, hint, icon: Icon, tone = "default" }: {
 
 export function EmptyState({ title, body, action }: { title: string; body?: string; action?: React.ReactNode }) {
   return (
-    <div className="rounded-xl border border-dashed bg-white px-6 py-10 text-center">
+    <div className="bg-secondary/70 rounded-xl border border-dashed border-blue-200 px-6 py-10 text-center">
       <p className="font-display font-semibold">{title}</p>
       {body ? <p className="text-muted-foreground mx-auto mt-1 max-w-md text-sm">{body}</p> : null}
       {action ? <div className="mt-4">{action}</div> : null}
@@ -92,7 +98,7 @@ export function Table({ children, minWidth = 640 }: { children: React.ReactNode;
   );
 }
 export function Th({ children, className }: { children?: React.ReactNode; className?: string }) {
-  return <th className={cn("text-muted-foreground border-b px-6 py-3 text-xs font-semibold tracking-wide uppercase", className)}>{children}</th>;
+  return <th className={cn("bg-secondary text-secondary-foreground border-b px-6 py-3 text-xs font-semibold tracking-wide uppercase", className)}>{children}</th>;
 }
 export function Td({ children, className }: { children?: React.ReactNode; className?: string }) {
   return <td className={cn("border-b px-6 py-3 align-middle", className)}>{children}</td>;

@@ -30,7 +30,14 @@ function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
 
 function CardTitle({ className, ...props }: React.ComponentProps<"div">) {
   return (
-    <div data-slot="card-title" className={cn("font-display leading-none font-semibold", className)} {...props} />
+    <div
+      data-slot="card-title"
+      className={cn(
+        "font-display leading-none font-semibold [&:not(:has(svg))]:before:bg-highlight [&:not(:has(svg))]:before:mr-2 [&:not(:has(svg))]:before:inline-block [&:not(:has(svg))]:before:h-3.5 [&:not(:has(svg))]:before:w-1 [&:not(:has(svg))]:before:rounded-full [&:not(:has(svg))]:before:align-[-1px] [&:not(:has(svg))]:before:content-['']",
+        className,
+      )}
+      {...props}
+    />
   );
 }
 

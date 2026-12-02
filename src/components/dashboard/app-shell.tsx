@@ -99,7 +99,7 @@ export function AppShell({ nav, homeHref, notificationsHref, unread = 0, user, w
   );
 
   return (
-    <div className="bg-muted min-h-svh lg:grid lg:grid-cols-[260px_minmax(0,1fr)]" style={brandStyle(brand?.color ?? null)}>
+    <div className="bg-canvas min-h-svh lg:grid lg:grid-cols-[260px_minmax(0,1fr)]" style={brandStyle(brand?.color ?? null)}>
       <aside className="bg-sidebar text-sidebar-foreground hidden flex-col lg:sticky lg:top-0 lg:flex lg:h-svh">
         <div className="flex items-center justify-between px-5 py-6">
           <Logo surface="dark" href={homeHref} />
@@ -125,18 +125,23 @@ export function PageHeader({ title, description, actions, back }: {
   back?: { href: string; label: string };
 }) {
   return (
-    <div className="mb-8">
-      {back ? (
-        <Link href={back.href} className="text-muted-foreground hover:text-foreground mb-3 inline-block text-sm">
-          ← {back.label}
-        </Link>
-      ) : null}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold break-words sm:text-3xl">{title}</h1>
-          {description ? <div className="text-muted-foreground mt-2">{description}</div> : null}
+    <div className="bg-brand-navy relative mb-8 overflow-hidden rounded-2xl px-5 py-6 text-white shadow-card sm:px-7 sm:py-7 print:bg-white print:text-black">
+      {/* Quiet brand shapes: a blue disc and an orange edge, no gradients */}
+      <span aria-hidden className="bg-primary/35 pointer-events-none absolute -top-16 -right-10 size-48 rounded-full print:hidden" />
+      <span aria-hidden className="bg-brand-orange absolute top-0 left-0 h-1 w-24 print:hidden" />
+      <div className="relative">
+        {back ? (
+          <Link href={back.href} className="mb-3 inline-block text-sm text-white/70 hover:text-white">
+            ← {back.label}
+          </Link>
+        ) : null}
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
+            <h1 className="text-2xl font-bold break-words text-white sm:text-3xl print:text-black">{title}</h1>
+            {description ? <div className="mt-2 max-w-3xl text-white/75 print:text-black">{description}</div> : null}
+          </div>
+          {actions ? <div className="text-foreground flex shrink-0 flex-wrap gap-2 [&_[role=alert]]:text-red-200 [&_[role=status]]:text-white">{actions}</div> : null}
         </div>
-        {actions ? <div className="flex shrink-0 flex-wrap gap-2">{actions}</div> : null}
       </div>
     </div>
   );

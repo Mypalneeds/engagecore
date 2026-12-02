@@ -69,7 +69,7 @@ export function NavLinks({ items, compact }: { items: NavItem[]; compact?: boole
             className={cn(
               "flex items-center gap-3 rounded-lg text-sm font-medium transition-colors",
               compact ? "shrink-0 px-3 py-1.5" : "px-3 py-2.5",
-              active ? "bg-sidebar-primary text-white" : "hover:bg-sidebar-accent text-sidebar-foreground hover:text-white",
+              active ? "bg-sidebar-primary relative text-white shadow-sm before:bg-highlight before:absolute before:inset-y-2 before:-left-3 before:w-1 before:rounded-r-full" : "hover:bg-sidebar-accent text-sidebar-foreground hover:text-white",
             )}
           >
             <Icon className="size-4 shrink-0" aria-hidden />

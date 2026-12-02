@@ -160,7 +160,7 @@ export default async function CampaignDetailPage({ params }: { params: Promise<{
             ) : null}
             {manage && campaign.status === "draft" ? (
               <ActionForm action={deleteDraftCampaign} hidden={hidden} inlineMessage>
-                <Submit variant="ghost" size="sm">Delete draft</Submit>
+                <Submit variant="outline" size="sm">Delete draft</Submit>
               </ActionForm>
             ) : null}
           </>

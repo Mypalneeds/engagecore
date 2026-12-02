@@ -26,7 +26,7 @@ export function AIWriter() {
   const [pending, start] = useTransition();
 
   return (
-    <div ref={ref} className="bg-secondary/60 grid gap-3 rounded-xl border p-4">
+    <div ref={ref} className="bg-highlight-soft grid gap-3 rounded-xl border border-orange-200 p-4">
       <p className="flex items-center gap-2 text-sm font-semibold">
         <Sparkles className="text-brand-orange size-4" aria-hidden /> Write it with AI
       </p>

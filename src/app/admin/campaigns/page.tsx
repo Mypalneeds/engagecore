@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronRight, LayoutTemplate, Plus } from "lucide-react";
+import { Briefcase, CalendarDays, CalendarRange, ChevronRight, HeartHandshake, LayoutTemplate, Plus, Rocket, type LucideIcon } from "lucide-react";
 
 import { ActionForm, Submit } from "@/components/common/action-form";
 import { CampaignBadge, EmptyState } from "@/components/common/bits";
@@ -21,6 +21,15 @@ import { AIWriter } from "./ai-writer";
 import { CampaignFields } from "./campaign-fields";
 
 export const metadata: Metadata = { title: "Campaigns" };
+
+/** Each template gets its own colour and icon so they're easy to tell apart at a glance. */
+const TEMPLATE_LOOK: Record<string, { icon: LucideIcon; card: string; chip: string }> = {
+  "product-launch": { icon: Rocket, card: "bg-secondary border-blue-200", chip: "bg-primary text-white" },
+  hiring: { icon: Briefcase, card: "bg-success-soft border-green-200", chip: "bg-success text-white" },
+  event: { icon: CalendarDays, card: "bg-highlight-soft border-orange-200", chip: "bg-highlight text-white" },
+  csr: { icon: HeartHandshake, card: "bg-warning-soft border-amber-200", chip: "bg-warning text-white" },
+  monthly: { icon: CalendarRange, card: "bg-slate-100 border-slate-300", chip: "bg-brand-navy text-white" },
+};
 
 export default async function CampaignsPage({ searchParams }: { searchParams: Promise<{ template?: string }> }) {
   const template = templateByKey((await searchParams).template);
@@ -66,20 +75,30 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
                   <LayoutTemplate className="text-primary size-4" aria-hidden /> Start from a template
                 </p>
                 <div className="grid gap-2 @md:grid-cols-2 @2xl:grid-cols-3">
-                  {CAMPAIGN_TEMPLATES.map((t) => (
-                    <Link
-                      key={t.key}
-                      href={template?.key === t.key ? "/admin/campaigns" : `/admin/campaigns?template=${t.key}`}
-                      scroll={false}
-                      className={`rounded-lg border bg-white p-3 text-sm transition-colors hover:border-primary/50 ${template?.key === t.key ? "border-primary ring-primary/20 ring-2" : ""}`}
-                    >
-                      <span className="block font-semibold">{t.name}</span>
-                      <span className="text-muted-foreground mt-0.5 block text-xs">{t.summary}</span>
-                      <span className="text-muted-foreground mt-1.5 block text-xs">
-                        {t.plan.map((p) => `${ACTIVITY_LABELS[p.activity]} ${p.points}`).join(" · ")} pts · {t.days} days
-                      </span>
-                    </Link>
-                  ))}
+                  {CAMPAIGN_TEMPLATES.map((t) => {
+                    const look = TEMPLATE_LOOK[t.key] ?? TEMPLATE_LOOK.monthly;
+                    const Icon = look.icon;
+                    const selected = template?.key === t.key;
+                    return (
+                      <Link
+                        key={t.key}
+                        href={selected ? "/admin/campaigns" : `/admin/campaigns?template=${t.key}`}
+                        scroll={false}
+                        className={`flex gap-3 rounded-xl border p-3 text-sm transition hover:-translate-y-0.5 hover:shadow-md ${look.card} ${selected ? "ring-primary ring-2 ring-offset-2" : ""}`}
+                      >
+                        <span className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${look.chip}`} aria-hidden>
+                          <Icon className="size-5" />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block font-semibold">{t.name}</span>
+                          <span className="text-muted-foreground mt-0.5 block text-xs">{t.summary}</span>
+                          <span className="text-foreground/70 mt-1.5 block text-xs font-medium">
+                            {t.plan.map((p) => `${ACTIVITY_LABELS[p.activity]} ${p.points}`).join(" · ")} pts · {t.days} days
+                          </span>
+                        </span>
+                      </Link>
+                    );
+                  })}
                 </div>
                 {template ? (
                   <p className="text-muted-foreground text-xs">
@@ -107,7 +126,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
         <div className="grid gap-3">
           {campaigns.map((c) => (
             <Link key={c.id} href={`/admin/campaigns/${c.id}`} className="block">
-              <Card className="hover:border-primary/40 gap-0 py-4 transition-colors">
+              <Card className={`hover:border-primary/40 gap-0 border-l-4 py-4 transition-colors ${c.status === "active" ? "border-l-success" : c.status === "draft" ? "border-l-slate-300" : c.status === "paused" ? "border-l-warning" : c.status === "completed" ? "border-l-primary" : "border-l-destructive"}`}>
                 <CardContent className="flex items-center gap-4">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">

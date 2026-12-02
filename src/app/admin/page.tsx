@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CheckCircle2, ClipboardCheck, Megaphone, Star, Users } from "lucide-react";
+import { CheckCircle2, ClipboardCheck, FileText, Megaphone, Plus, Sparkles, Star, Users } from "lucide-react";
 
 import { CampaignBadge, StatTile } from "@/components/common/bits";
+import { QuickLinks } from "@/components/common/quick-links";
 import { PageHeader } from "@/components/dashboard/app-shell";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -95,6 +96,15 @@ export default async function AdminOverviewPage() {
         <StatTile label="Awaiting review" value={s.pending ?? 0} icon={ClipboardCheck} hint={`${s.ai_matched ?? 0} AI matched overall`} />
         <StatTile label="Points awarded" value={s.points ?? 0} icon={Star} tone="green" hint={`${s.approved ?? 0} approved submissions`} />
       </div>
+
+      <QuickLinks
+        items={[
+          { href: "/admin/campaigns", label: "New campaign", hint: "Start from a template or AI", icon: Plus, tone: "blue" },
+          { href: "/admin/submissions", label: "Review submissions", hint: `${s.pending ?? 0} waiting`, icon: ClipboardCheck, tone: "orange" },
+          { href: "/admin/wall", label: "Shout-out wall", hint: "Celebrate your people", icon: Sparkles, tone: "green" },
+          { href: "/admin/reports", label: "Weekly report", hint: "Reach, ad value, top people", icon: FileText, tone: "navy" },
+        ]}
+      />
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>

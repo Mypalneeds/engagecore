@@ -72,7 +72,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         ))}
       </nav>
 
-      <Card className="bg-brand-navy mb-6 border-0 text-white print:border print:bg-white print:text-black">
+      <Card className="bg-primary mb-6 border-0 text-white print:border print:bg-white print:text-black">
         <CardContent className="grid gap-4 @xl:grid-cols-2">
           <div>
             <p className="text-xs font-semibold tracking-widest uppercase opacity-60">Estimated reach</p>
@@ -80,7 +80,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           </div>
           <div>
             <p className="text-xs font-semibold tracking-widest uppercase opacity-60">Equivalent ad spend</p>
-            <p className="font-display text-brand-orange mt-1 text-4xl font-bold">{formatMoney(impact.adValue, settings.reward_currency)}</p>
+            <p className="font-display mt-1 text-4xl font-bold">{formatMoney(impact.adValue, settings.reward_currency)}</p>
           </div>
         </CardContent>
       </Card>

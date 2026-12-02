@@ -103,7 +103,7 @@ export default async function AnalyticsPage() {
         }
       />
 
-      <Card className="bg-brand-navy mb-6 border-0 text-white">
+      <Card className="bg-primary mb-6 border-0 text-white">
         <CardContent className="grid gap-5 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)] @2xl:items-center">
           <div>
             <p className="text-xs font-semibold tracking-widest text-white/60 uppercase">Estimated reach</p>
@@ -112,7 +112,7 @@ export default async function AnalyticsPage() {
           </div>
           <div>
             <p className="text-xs font-semibold tracking-widest text-white/60 uppercase">Equivalent ad spend</p>
-            <p className="font-display text-brand-orange mt-1 text-4xl font-bold">{formatMoney(impact.adValue, impactOrg.reward_currency)}</p>
+            <p className="font-display mt-1 text-4xl font-bold text-white">{formatMoney(impact.adValue, impactOrg.reward_currency)}</p>
             <p className="text-sm text-white/70">what the same reach and clicks would cost as ads</p>
           </div>
           <p className="flex gap-2 text-xs text-white/60">

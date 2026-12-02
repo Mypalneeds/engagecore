@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CheckCircle2, Clock, Medal, Star, Trophy } from "lucide-react";
+import { CheckCircle2, Clock, Medal, Megaphone, ShoppingBag, Sparkles, Star, Trophy } from "lucide-react";
 
 import { AchievementsCard } from "@/components/common/achievements";
 import { CampaignBadge, StatTile } from "@/components/common/bits";
+import { QuickLinks } from "@/components/common/quick-links";
 import { PageHeader } from "@/components/dashboard/app-shell";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -62,6 +63,17 @@ export default async function EmployeeHomePage() {
         <StatTile label="Approved" value={s.approved ?? 0} icon={CheckCircle2} tone="green" />
         <StatTile label="Pending" value={s.pending ?? 0} icon={Clock} hint={s.rejected ? `${s.rejected} rejected` : undefined} />
       </div>
+
+      <QuickLinks
+        items={[
+          { href: "/employee/campaigns", label: "Campaigns", hint: `${campaigns.length} live now`, icon: Megaphone, tone: "blue" },
+          { href: "/employee/leaderboard", label: "Leaderboard", hint: s.rank ? `You're #${s.rank}` : "See who's leading", icon: Trophy, tone: "orange" },
+          { href: "/employee/store", label: "Points store", hint: `${balance} pts to spend`, icon: ShoppingBag, tone: "green" },
+          ...(ctx.role !== "participant"
+            ? [{ href: "/employee/wall", label: "Shout-out wall", hint: "Thank a colleague", icon: Sparkles, tone: "navy" as const }]
+            : [{ href: "/employee/profile", label: "Social accounts", hint: "Keep usernames up to date", icon: Star, tone: "navy" as const }]),
+        ]}
+      />
 
       <div className="mb-6">
         <AchievementsCard a={achievements} />
