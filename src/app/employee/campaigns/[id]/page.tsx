@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, MessageSquareQuote } from "lucide-react";
 
 import { CampaignBadge, SubmissionBadge } from "@/components/common/bits";
 import { CampaignMediaGallery, type MediaItem } from "@/components/common/campaign-media";
+import { CopyButton } from "@/components/common/copy-button";
 import { PageHeader } from "@/components/dashboard/app-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,7 +13,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { ACTIVITY_LABELS, PLATFORM_LABELS, formatDate } from "@/lib/labels";
 import { orgContext } from "@/lib/server/org";
 import { createClient } from "@/lib/supabase/server";
-import type { Campaign, CampaignPost, Challenge, SocialAccount, Submission } from "@/types/database";
+import type { Campaign, CampaignCaption, CampaignPost, Challenge, SocialAccount, Submission } from "@/types/database";
 
 import { UploadEvidence } from "./upload-evidence";
 
@@ -35,6 +36,8 @@ export default async function EmployeeCampaignPage({ params }: { params: Promise
     supabase.from("organisations").select("click_points").eq("id", ctx.orgId).single(),
     supabase.from("post_clicks").select("post_id").eq("campaign_id", id).eq("user_id", ctx.userId).eq("awarded", true),
   ]);
+  const { data: captionData } = await supabase.from("campaign_captions").select("*").eq("campaign_id", id).order("created_at");
+  const captions = (captionData ?? []) as CampaignCaption[];
   const clickPoints = (orgRes.data?.click_points as number | undefined) ?? 0;
   const clickedPosts = new Set(((clickRes.data ?? []) as { post_id: string }[]).map((r) => r.post_id));
   const media = (mediaRes.data ?? []) as MediaItem[];
@@ -79,6 +82,33 @@ export default async function EmployeeCampaignPage({ params }: { params: Promise
                 <p className="text-muted-foreground whitespace-pre-line">{campaign.rules}</p>
               </div>
             ) : null}
+          </CardContent>
+        </Card>
+      ) : null}
+      {captions.length && !closedReason ? (
+        <Card className="mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <MessageSquareQuote className="text-primary size-5" aria-hidden /> Not sure what to write?
+            </CardTitle>
+            <CardDescription>Copy a caption, then paste it when you share or comment. Make it your own if you like.</CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-3">
+            {captions.map((c) => {
+              const full = c.hashtags ? `${c.body}\n\n${c.hashtags}` : c.body;
+              return (
+                <div key={c.id} className="flex flex-col gap-3 rounded-lg border p-3 @md:flex-row @md:items-start @md:justify-between">
+                  <p className="min-w-0 text-sm whitespace-pre-line">
+                    {c.platform ? <span className="text-muted-foreground mr-1 text-xs font-semibold">{PLATFORM_LABELS[c.platform]}:</span> : null}
+                    {c.body}
+                    {c.hashtags ? <span className="text-primary"> {c.hashtags}</span> : null}
+                  </p>
+                  <div className="shrink-0">
+                    <CopyButton value={full} label="Copy" />
+                  </div>
+                </div>
+              );
+            })}
           </CardContent>
         </Card>
       ) : null}

@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
-import { BadgeCheck, Coins, Download, MousePointerClick, Sparkles, Users } from "lucide-react";
+import Link from "next/link";
+import { BadgeCheck, Coins, Download, GitCompare, Megaphone, MousePointerClick, Sparkles, Users } from "lucide-react";
 
 import { CampaignBadge, EmptyState, StatTile, Table, Td, Th } from "@/components/common/bits";
 import { PageHeader } from "@/components/dashboard/app-shell";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { ACTIVITY_LABELS, PLATFORM_LABELS } from "@/lib/labels";
+import { estimateImpact, formatCompact } from "@/lib/engagement/impact";
+import { ACTIVITY_LABELS, PLATFORM_LABELS, formatMoney, formatMoneyExact } from "@/lib/labels";
 import { can } from "@/lib/permissions/roles";
 import { orgContext } from "@/lib/server/org";
 import { createClient } from "@/lib/supabase/server";
@@ -33,6 +35,8 @@ export default async function AnalyticsPage() {
     supabase.rpc("get_click_stats", { p_org: ctx.orgId }),
     supabase.from("post_clicks").select("user_id").eq("organisation_id", ctx.orgId).limit(50000),
   ]);
+  const { data: orgRow } = await supabase.from("organisations").select("avg_audience, cpm, cpc, reward_currency").eq("id", ctx.orgId).single();
+  const impactOrg = (orgRow ?? { avg_audience: 300, cpm: 5, cpc: 0.5, reward_currency: "USD" }) as { avg_audience: number; cpm: number; cpc: number; reward_currency: string };
   type ClickRow = { post_id: string; campaign_id: string; platform: SocialPlatform; title: string | null; url: string; clicks: number; clickers: number };
   const clickRows = (clickData ?? []) as ClickRow[];
   const totalClicks = clickRows.reduce((a, r) => a + Number(r.clicks), 0);
@@ -59,6 +63,13 @@ export default async function AnalyticsPage() {
     }
     perCampaign.set(s.campaign_id, c);
   }
+  const impact = estimateImpact({
+    activities: Object.fromEntries(byActivity) as Partial<Record<EngagementActivity, number>>,
+    clicks: totalClicks,
+    avgAudience: impactOrg.avg_audience,
+    cpm: impactOrg.cpm,
+    cpc: impactOrg.cpc,
+  });
   const maxPlatform = Math.max(1, ...byPlatform.values());
   const maxActivity = Math.max(1, ...byActivity.values());
   const exportsAllowed = can(ctx.role, "organisation.manage");
@@ -71,6 +82,9 @@ export default async function AnalyticsPage() {
         description="How your team is taking part across campaigns."
         actions={
           <div className="flex flex-wrap gap-2">
+            <Button asChild size="sm">
+              <Link href="/admin/analytics/compare"><GitCompare aria-hidden /> Compare campaigns</Link>
+            </Button>
             <Button asChild variant="outline" size="sm">
               <a download href="/admin/export/submissions"><Download aria-hidden /> Submissions CSV</a>
             </Button>
@@ -88,6 +102,33 @@ export default async function AnalyticsPage() {
           </div>
         }
       />
+
+      <Card className="bg-brand-navy mb-6 border-0 text-white">
+        <CardContent className="grid gap-5 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)] @2xl:items-center">
+          <div>
+            <p className="text-xs font-semibold tracking-widest text-white/60 uppercase">Estimated reach</p>
+            <p className="font-display mt-1 text-4xl font-bold">{formatCompact(impact.reach)}</p>
+            <p className="text-sm text-white/70">people saw your content through your team</p>
+          </div>
+          <div>
+            <p className="text-xs font-semibold tracking-widest text-white/60 uppercase">Equivalent ad spend</p>
+            <p className="font-display text-brand-orange mt-1 text-4xl font-bold">{formatMoney(impact.adValue, impactOrg.reward_currency)}</p>
+            <p className="text-sm text-white/70">what the same reach and clicks would cost as ads</p>
+          </div>
+          <p className="flex gap-2 text-xs text-white/60">
+            <Megaphone className="mt-0.5 size-4 shrink-0" aria-hidden />
+            <span>
+              Based on {impactOrg.avg_audience.toLocaleString()} followers per person, {formatMoneyExact(Number(impactOrg.cpm), impactOrg.reward_currency)} per 1,000 views and{" "}
+              {formatMoneyExact(Number(impactOrg.cpc), impactOrg.reward_currency)} per click. Shares count fully, comments and likes partly.{" "}
+              {exportsAllowed ? (
+                <Link href="/admin/settings#impact" className="text-white underline">
+                  Adjust the assumptions
+                </Link>
+              ) : null}
+            </span>
+          </p>
+        </CardContent>
+      </Card>
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <StatTile label="Link clicks" value={totalClicks.toLocaleString()} hint={`${uniqueClickers} people opened campaign posts`} icon={MousePointerClick} tone="blue" />

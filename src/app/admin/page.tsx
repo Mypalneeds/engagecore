@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { formatDate, formatDateTime } from "@/lib/labels";
 import { ROLE_LABELS, can } from "@/lib/permissions/roles";
 import { orgContext } from "@/lib/server/org";
+import { catchUpOrgJobs } from "@/lib/engagement/jobs";
 import { createClient } from "@/lib/supabase/server";
 import type { Campaign } from "@/types/database";
 
@@ -37,6 +38,7 @@ const ACTION_LABELS: Record<string, string> = {
 
 export default async function AdminOverviewPage() {
   const ctx = await orgContext("admin");
+  await catchUpOrgJobs(ctx.orgId);
   const supabase = await createClient();
   const [statsRes, campaignsRes, auditRes, teamCount] = await Promise.all([
     supabase.rpc("get_org_analytics", { p_org: ctx.orgId }),

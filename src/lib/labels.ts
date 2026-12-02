@@ -111,3 +111,12 @@ export function formatDate(iso: string | null | undefined, opts: Intl.DateTimeFo
 export function formatDateTime(iso: string | null | undefined) {
   return formatDate(iso, { dateStyle: "medium", timeStyle: "short" });
 }
+
+/** Money with cents, for small unit prices such as cost per click. */
+export function formatMoneyExact(value: number, currency: string): string {
+  try {
+    return new Intl.NumberFormat("en-GB", { style: "currency", currency, maximumFractionDigits: 2 }).format(value);
+  } catch {
+    return `${currency} ${value}`;
+  }
+}

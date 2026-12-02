@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test:db": "psql \"$DATABASE_URL\" -v ON_ERROR_STOP=1 -f supabase/tests/foundation_rls.sql -f supabase/tests/platform_flow.sql -f supabase/tests/invite_links.sql -f supabase/tests/campaign_media.sql -f supabase/tests/link_clicks.sql -f supabase/tests/public_campaigns.sql"
+    "test:db": "psql \"$DATABASE_URL\" -v ON_ERROR_STOP=1 -f supabase/tests/foundation_rls.sql -f supabase/tests/platform_flow.sql -f supabase/tests/invite_links.sql -f supabase/tests/campaign_media.sql -f supabase/tests/link_clicks.sql -f supabase/tests/public_campaigns.sql -f supabase/tests/engagement_features.sql"
   },
   "dependencies": {
     "@radix-ui/react-label": "^2.1.17",

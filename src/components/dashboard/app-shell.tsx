@@ -5,6 +5,7 @@ import { signOut } from "@/app/(auth)/actions";
 import { switchWorkspace } from "@/lib/auth/workspace-actions";
 import { Logo } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
+import { brandStyle, type Branding } from "@/lib/engagement/branding";
 
 import { MobileSidebar } from "./mobile-sidebar";
 import { NavLinks, type NavItem } from "./nav-links";
@@ -20,11 +21,13 @@ type AppShellProps = {
   workspaceName: string;
   /** Other organisations the user belongs to, for switching. */
   workspaces?: { id: string; name: string; roleLabel: string }[];
+  /** The organisation's own logo and colour, when set. */
+  brand?: Branding;
   children: React.ReactNode;
 };
 
 /** Shared layout for the organisation, employee and super-admin areas. Mobile-first. */
-export function AppShell({ nav, homeHref, notificationsHref, unread = 0, user, workspaceName, workspaces = [], children }: AppShellProps) {
+export function AppShell({ nav, homeHref, notificationsHref, unread = 0, user, workspaceName, workspaces = [], brand, children }: AppShellProps) {
   const initials =
     user.name
       .split(/\s+/)
@@ -44,8 +47,16 @@ export function AppShell({ nav, homeHref, notificationsHref, unread = 0, user, w
     </Link>
   ) : null;
 
+  const orgLogo = brand?.logoUrl ? (
+    <div className="mx-3 mb-3 flex h-14 items-center justify-center rounded-lg bg-white px-3">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={brand.logoUrl} alt={workspaceName} className="max-h-10 max-w-full object-contain" />
+    </div>
+  ) : null;
+
   const body = (
     <>
+      {orgLogo}
       {workspaces.length ? (
         <details className="group mx-3 mb-3 rounded-lg">
           <summary className="hover:bg-sidebar-accent flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs font-semibold tracking-wider text-white/60 uppercase [&::-webkit-details-marker]:hidden">
@@ -88,7 +99,7 @@ export function AppShell({ nav, homeHref, notificationsHref, unread = 0, user, w
   );
 
   return (
-    <div className="bg-muted min-h-svh lg:grid lg:grid-cols-[260px_minmax(0,1fr)]">
+    <div className="bg-muted min-h-svh lg:grid lg:grid-cols-[260px_minmax(0,1fr)]" style={brandStyle(brand?.color ?? null)}>
       <aside className="bg-sidebar text-sidebar-foreground hidden flex-col lg:sticky lg:top-0 lg:flex lg:h-svh">
         <div className="flex items-center justify-between px-5 py-6">
           <Logo surface="dark" href={homeHref} />

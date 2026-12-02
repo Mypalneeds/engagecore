@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { OAuthButtons } from "@/components/forms/oauth-buttons";
+
 import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Sign in" };
@@ -17,9 +19,16 @@ export default async function LoginPage({
         <h1 className="text-3xl font-bold">Welcome back</h1>
         <p className="text-muted-foreground">Sign in to your EngageCore workspace.</p>
       </div>
+      <OAuthButtons next={next} />
       <LoginForm
         next={next}
-        notice={error === "link" ? "That link is invalid or has expired. Please sign in or request a new one." : undefined}
+        notice={
+          error === "link"
+            ? "That link is invalid or has expired. Please sign in or request a new one."
+            : error === "provider"
+              ? "That sign-in option isn't available right now. Use your email and password."
+              : undefined
+        }
       />
       <p className="text-muted-foreground text-center text-sm">
         New to EngageCore?{" "}

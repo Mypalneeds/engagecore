@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
-import { Download } from "lucide-react";
+import { Download, Trash2 } from "lucide-react";
 
-import { ActionForm, Submit } from "@/components/common/action-form";
+import { ActionForm, ConfirmSubmit, Submit } from "@/components/common/action-form";
+import { BattlesList } from "@/components/common/battles-view";
 import { Field } from "@/components/common/bits";
 import { LeaderboardView } from "@/components/common/leaderboard-view";
 import { PageHeader } from "@/components/dashboard/app-shell";
@@ -11,9 +12,9 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { can } from "@/lib/permissions/roles";
 import { orgContext } from "@/lib/server/org";
 import { createClient } from "@/lib/supabase/server";
-import type { TeamMember } from "@/types/database";
+import type { Battle, Department, TeamMember } from "@/types/database";
 
-import { adjustPoints } from "./actions";
+import { adjustPoints, createBattle, deleteBattle } from "./actions";
 
 export const metadata: Metadata = { title: "Leaderboard" };
 
@@ -34,6 +35,16 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
     members = ((team ?? []) as TeamMember[]).filter((m) => m.status === "active" && m.user_id !== ctx.userId);
     campaigns = (camps ?? []) as { id: string; title: string }[];
   }
+  const canBattle = can(ctx.role, "campaigns.manage");
+  const supabase = await createClient();
+  const [{ data: battleData }, { data: deptData }, { data: liveCamps }] = await Promise.all([
+    supabase.rpc("get_battles", { p_org: ctx.orgId }),
+    canBattle ? supabase.from("departments").select("*").eq("organisation_id", ctx.orgId).order("name") : Promise.resolve({ data: [] }),
+    canBattle ? supabase.from("campaigns").select("id, title").eq("organisation_id", ctx.orgId).in("status", ["active", "draft"]).order("created_at", { ascending: false }) : Promise.resolve({ data: [] }),
+  ]);
+  const battles = (battleData ?? []) as Battle[];
+  const departments = (deptData ?? []) as Department[];
+  const deptOptions = departments.map((d) => ({ value: d.id, label: d.name }));
   const exportQuery = new URLSearchParams();
   if (search.period) exportQuery.set("period", search.period);
   if (search.campaign) exportQuery.set("campaign", search.campaign);
@@ -52,6 +63,56 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
         }
       />
       <LeaderboardView orgId={ctx.orgId} basePath="/admin/leaderboard" search={search} />
+
+      <Card className="mt-6">
+        <CardHeader>
+          <CardTitle>Department battles</CardTitle>
+          <CardDescription>Pit two departments against each other. Scored on points per person, so team size doesn&apos;t decide the winner.</CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-5">
+          <BattlesList
+            battles={battles}
+            actions={
+              canBattle
+                ? (b) => (
+                    <ActionForm action={deleteBattle} hidden={{ id: b.id }} inlineMessage>
+                      <ConfirmSubmit variant="ghost" size="sm" className="size-8 p-0" confirm="Remove this battle?">
+                        <Trash2 className="size-4" aria-label="Remove battle" />
+                      </ConfirmSubmit>
+                    </ActionForm>
+                  )
+                : undefined
+            }
+          />
+          {canBattle ? (
+            departments.length < 2 ? (
+              <p className="text-muted-foreground text-sm">Add at least two departments on the Team page to start a battle.</p>
+            ) : (
+              <ActionForm action={createBattle} className="grid gap-4 border-t pt-5">
+                <p className="text-sm font-semibold">Start a battle</p>
+                <div className="grid gap-4 @md:grid-cols-2">
+                  <Field label="Name" name="title" placeholder="Sales vs Engineering: launch week" required className="@md:col-span-2" />
+                  <Field label="Department" name="department_a">
+                    <NativeSelect id="department_a" name="department_a" options={deptOptions} defaultValue={departments[0]?.id} />
+                  </Field>
+                  <Field label="Against" name="department_b">
+                    <NativeSelect id="department_b" name="department_b" options={deptOptions} defaultValue={departments[1]?.id} />
+                  </Field>
+                  <Field label="Length in days" name="days" type="number" min={1} max={90} defaultValue={7} />
+                  <Field label="Count points from" name="battle_campaign">
+                    <NativeSelect
+                      id="battle_campaign"
+                      name="campaign_id"
+                      options={[{ value: "", label: "All campaigns" }, ...((liveCamps ?? []) as { id: string; title: string }[]).map((c) => ({ value: c.id, label: c.title }))]}
+                    />
+                  </Field>
+                </div>
+                <div><Submit pendingText="Starting…">Start battle</Submit></div>
+              </ActionForm>
+            )
+          ) : null}
+        </CardContent>
+      </Card>
 
       {canAdjust ? (
         <Card className="mt-6">

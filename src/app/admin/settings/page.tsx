@@ -6,12 +6,14 @@ import { PageHeader } from "@/components/dashboard/app-shell";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
+import { brandingFrom } from "@/lib/engagement/branding";
 import { ACTIVITIES, ACTIVITY_LABELS, DEFAULT_POINTS } from "@/lib/labels";
 import { orgContext } from "@/lib/server/org";
 import { createClient } from "@/lib/supabase/server";
 import type { Organisation } from "@/types/database";
 
-import { saveOrganisation, saveVerification } from "./actions";
+import { saveBranding, saveImpact, saveIntegrations, saveOrganisation, saveVerification } from "./actions";
+import { LogoUploader } from "./logo-uploader";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -24,6 +26,8 @@ export default async function SettingsPage() {
   const { data } = await supabase.from("organisations").select("*").eq("id", ctx.orgId).single();
   const org = data as Organisation;
   const zones = ZONES.includes(org.time_zone) ? ZONES : [org.time_zone, ...ZONES];
+  const { data: integ } = await supabase.from("org_integrations").select("slack_webhook_url, teams_webhook_url").eq("organisation_id", ctx.orgId).maybeSingle();
+  const branding = brandingFrom(org);
 
   return (
     <>
@@ -103,6 +107,75 @@ export default async function SettingsPage() {
                 </div>
               </div>
               <div><Submit>Save verification settings</Submit></div>
+            </ActionForm>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Branding</CardTitle>
+            <CardDescription>Your logo and colour on your team&apos;s dashboards and your public campaign pages.</CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-6">
+            <LogoUploader orgId={ctx.orgId} current={branding.logoUrl} />
+            <ActionForm action={saveBranding} className="grid gap-4 border-t pt-5">
+              <label className="flex items-center gap-3 text-sm font-medium">
+                <input type="checkbox" name="use_color" defaultChecked={Boolean(org.brand_color)} className="accent-primary size-4" />
+                Use our own brand colour for buttons and highlights
+              </label>
+              <div className="flex items-center gap-3">
+                <input type="color" name="brand_color" aria-label="Brand colour" defaultValue={org.brand_color ?? "#2563eb"} className="h-10 w-16 cursor-pointer rounded-md border bg-white p-1" />
+                <span className="text-muted-foreground text-xs">Text on buttons switches between white and dark automatically so it stays readable.</span>
+              </div>
+              <div><Submit variant="outline">Save colour</Submit></div>
+            </ActionForm>
+          </CardContent>
+        </Card>
+
+        <Card id="impact">
+          <CardHeader>
+            <CardTitle>Reach and ad-value estimates</CardTitle>
+            <CardDescription>Used for the reach and equivalent ad spend figures in Analytics and Reports. Prices are in {org.reward_currency}.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ActionForm action={saveImpact} className="grid gap-4">
+              <Field label="Average followers per person" name="avg_audience" type="number" min={1} defaultValue={org.avg_audience} hint="A typical employee's audience across platforms. 300 is a cautious default." />
+              <div className="grid gap-4 @md:grid-cols-2">
+                <Field label="Cost per 1,000 views (CPM)" name="cpm" type="number" min={0} step="0.01" defaultValue={org.cpm} hint="What you'd pay for 1,000 ad impressions." />
+                <Field label="Cost per click (CPC)" name="cpc" type="number" min={0} step="0.01" defaultValue={org.cpc} hint="What you'd pay for one ad click." />
+              </div>
+              <div><Submit variant="outline">Save assumptions</Submit></div>
+            </ActionForm>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Slack and Microsoft Teams</CardTitle>
+            <CardDescription>Post new campaigns, winners, battles and the weekly summary to a channel.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ActionForm action={saveIntegrations} className="grid gap-4">
+              <Field
+                label="Slack incoming webhook URL"
+                name="slack_webhook_url"
+                type="url"
+                defaultValue={(integ?.slack_webhook_url as string | null) ?? ""}
+                placeholder="https://hooks.slack.com/services/…"
+                hint="In Slack: Apps → Incoming Webhooks → Add to a channel, then copy the URL."
+              />
+              <Field
+                label="Microsoft Teams webhook URL"
+                name="teams_webhook_url"
+                type="url"
+                defaultValue={(integ?.teams_webhook_url as string | null) ?? ""}
+                placeholder="https://…"
+                hint="In Teams: channel → Workflows → “Post to a channel when a webhook request is received”, then copy the URL."
+              />
+              <label className="flex items-center gap-3 text-sm">
+                <input type="checkbox" name="test" value="1" defaultChecked className="accent-primary size-4" /> Send a test message when saving
+              </label>
+              <div><Submit variant="outline">Save channels</Submit></div>
             </ActionForm>
           </CardContent>
         </Card>

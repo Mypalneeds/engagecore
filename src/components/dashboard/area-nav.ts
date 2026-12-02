@@ -16,7 +16,10 @@ export function navFor(area: "admin" | "employee" | "super-admin", ctx: SessionC
       { href: "/admin/identities", label: "Social identities", icon: "identity" },
       { href: "/admin/leaderboard", label: "Leaderboard", icon: "trophy" },
       ...(can(role, "campaigns.manage") ? [{ href: "/admin/rewards", label: "Rewards", icon: "award" }] : []),
+      { href: "/admin/wall", label: "Shout-out wall", icon: "wall" },
+      ...(can(role, "organisation.manage") ? [{ href: "/admin/store", label: "Points store", icon: "store" }] : []),
       { href: "/admin/analytics", label: "Analytics", icon: "chart" },
+      { href: "/admin/reports", label: "Reports", icon: "report" },
       ...(can(role, "members.manage") ? [{ href: "/admin/team", label: "Team", icon: "users" }] : []),
       ...(can(role, "organisation.manage") ? [{ href: "/admin/settings", label: "Settings", icon: "settings" }] : []),
     ];
@@ -27,6 +30,8 @@ export function navFor(area: "admin" | "employee" | "super-admin", ctx: SessionC
       { href: "/employee/submissions", label: "My submissions", icon: "list" },
       { href: "/employee/leaderboard", label: "Leaderboard", icon: "trophy" },
       { href: "/employee/rewards", label: "Rewards", icon: "award" },
+      { href: "/employee/store", label: "Points store", icon: "store" },
+      ...(role !== "participant" ? [{ href: "/employee/wall", label: "Shout-out wall", icon: "wall" }] : []),
       { href: "/employee/profile", label: "Social accounts", icon: "user" },
     ];
   } else if (area === "super-admin") {

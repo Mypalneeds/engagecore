@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Download, ExternalLink, Globe, Star, Trash2 } from "lucide-react";
+import { Download, ExternalLink, Globe, MessageSquareQuote, Sparkles, Star, Trash2 } from "lucide-react";
 
 import { ActionForm, ConfirmSubmit, Submit } from "@/components/common/action-form";
 import { CampaignBadge, EmptyState, Field, StatTile } from "@/components/common/bits";
@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/ui/native-select";
 import { isoToZonedDay } from "@/lib/dates";
 import {
@@ -32,6 +33,7 @@ import { orgContext } from "@/lib/server/org";
 import { createClient } from "@/lib/supabase/server";
 import type {
   Campaign,
+  CampaignCaption,
   CampaignMedia,
   CampaignPost,
   Challenge,
@@ -44,8 +46,10 @@ import type {
 } from "@/types/database";
 
 import {
+  addCaption,
   addChallenge,
   addPost,
+  deleteCaption,
   addVideoLink,
   deleteMedia,
   makeCover,
@@ -60,6 +64,7 @@ import {
   updateCampaign,
 } from "../actions";
 import { CampaignFields } from "../campaign-fields";
+import { suggestCaptionsWithAI } from "../ai-actions";
 import { MediaUploader } from "./media-uploader";
 
 export const metadata: Metadata = { title: "Campaign" };
@@ -86,6 +91,9 @@ export default async function CampaignDetailPage({ params }: { params: Promise<{
     supabase.from("campaign_media").select("*").eq("campaign_id", id).order("position").order("created_at"),
     supabase.rpc("get_click_stats", { p_org: ctx.orgId, p_campaign: id }),
   ]);
+  const { data: captionData } = await supabase.from("campaign_captions").select("*").eq("campaign_id", id).order("created_at");
+  const captions = (captionData ?? []) as CampaignCaption[];
+  const plan = campaign.challenge_plan ?? [];
   const posts = (postsRes.data ?? []) as CampaignPost[];
   const challenges = (chRes.data ?? []) as Challenge[];
   const departments = (deptRes.data ?? []) as Department[];
@@ -294,10 +302,67 @@ export default async function CampaignDetailPage({ params }: { params: Promise<{
 
           <Card>
             <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <MessageSquareQuote className="text-primary size-5" aria-hidden /> Ready-to-post captions
+              </CardTitle>
+              <CardDescription>Suggested words employees can copy in one tap when they share. The easier it is, the more people post.</CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-4">
+              {captions.length === 0 ? <p className="text-muted-foreground text-sm">No captions yet.</p> : null}
+              {captions.map((c) => (
+                <div key={c.id} className="flex items-start justify-between gap-3 rounded-lg border p-3">
+                  <p className="min-w-0 text-sm whitespace-pre-line">
+                    {c.platform ? <span className="text-muted-foreground mr-1 text-xs font-semibold">{PLATFORM_LABELS[c.platform]}:</span> : null}
+                    {c.body}
+                    {c.hashtags ? <span className="text-primary"> {c.hashtags}</span> : null}
+                  </p>
+                  {editable ? (
+                    <ActionForm action={deleteCaption} hidden={{ ...hidden, id: c.id }} inlineMessage>
+                      <Submit variant="ghost" size="sm" className="size-8 p-0">
+                        <Trash2 className="size-4" aria-label="Remove caption" />
+                      </Submit>
+                    </ActionForm>
+                  ) : null}
+                </div>
+              ))}
+              {editable ? (
+                <div className="grid gap-4 border-t pt-4">
+                  <ActionForm action={suggestCaptionsWithAI} hidden={hidden} className="flex flex-wrap items-end gap-3">
+                    <Field label="Write 3 with AI for" name="ai_platform" className="min-w-40 flex-1">
+                      <NativeSelect id="ai_platform" name="platform" options={[{ value: "", label: "Mixed platforms" }, ...PLATFORMS.map((p) => ({ value: p, label: PLATFORM_LABELS[p] }))]} />
+                    </Field>
+                    <Submit variant="outline" pendingText="Writing…">
+                      <Sparkles aria-hidden /> Suggest captions
+                    </Submit>
+                  </ActionForm>
+                  <ActionForm action={addCaption} hidden={hidden} className="grid gap-3">
+                    <Field label="Or write your own" name="body">
+                      <Textarea id="body" name="body" rows={2} maxLength={2200} required placeholder="Proud to share what my team has been working on…" />
+                    </Field>
+                    <div className="grid gap-3 @md:grid-cols-2">
+                      <Field label="Hashtags" name="hashtags" placeholder="#Launch #ProudToWorkHere" maxLength={500} />
+                      <Field label="Platform" name="caption_platform">
+                        <NativeSelect id="caption_platform" name="platform" options={[{ value: "", label: "Any platform" }, ...PLATFORMS.map((p) => ({ value: p, label: PLATFORM_LABELS[p] }))]} />
+                      </Field>
+                    </div>
+                    <div><Submit variant="outline">Add caption</Submit></div>
+                  </ActionForm>
+                </div>
+              ) : null}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
               <CardTitle>Posts and challenges</CardTitle>
               <CardDescription>Employees open each post, do the activity, then upload a screenshot.</CardDescription>
             </CardHeader>
             <CardContent className="grid gap-6">
+              {plan.length && editable ? (
+                <p className="bg-secondary/60 rounded-lg px-3 py-2 text-sm">
+                  Template plan: each new post gets {plan.map((p) => `${ACTIVITY_LABELS[p.activity]} (${p.points} pts)`).join(", ")} automatically.
+                </p>
+              ) : null}
               {posts.length === 0 ? <p className="text-muted-foreground text-sm">No posts yet.</p> : null}
               {posts.map((post) => {
                 const postChallenges = challenges.filter((c) => c.post_id === post.id);

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CheckCircle2, Clock, Medal, Star, Trophy } from "lucide-react";
 
+import { AchievementsCard } from "@/components/common/achievements";
 import { CampaignBadge, StatTile } from "@/components/common/bits";
 import { PageHeader } from "@/components/dashboard/app-shell";
 import { Button } from "@/components/ui/button";
@@ -9,14 +10,15 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { formatDate } from "@/lib/labels";
 import { orgContext } from "@/lib/server/org";
 import { createClient } from "@/lib/supabase/server";
-import type { Campaign } from "@/types/database";
+import { EMPTY_ACHIEVEMENTS } from "@/lib/engagement/badges";
+import type { Achievements, Campaign } from "@/types/database";
 
 export const metadata: Metadata = { title: "My dashboard" };
 
 export default async function EmployeeHomePage() {
   const ctx = await orgContext("employee");
   const supabase = await createClient();
-  const [statsRes, campaignsRes, accRes] = await Promise.all([
+  const [statsRes, campaignsRes, accRes, achRes, balRes] = await Promise.all([
     supabase.rpc("get_my_stats", { p_org: ctx.orgId }),
     supabase
       .from("campaigns")
@@ -27,7 +29,11 @@ export default async function EmployeeHomePage() {
       .order("ends_at")
       .limit(5),
     supabase.from("social_accounts").select("id", { count: "exact", head: true }).eq("organisation_id", ctx.orgId).eq("user_id", ctx.userId).eq("is_current", true),
+    supabase.rpc("get_member_achievements", { p_org: ctx.orgId }),
+    supabase.rpc("get_my_balance", { p_org: ctx.orgId }),
   ]);
+  const achievements = (achRes.data ?? EMPTY_ACHIEVEMENTS) as Achievements;
+  const balance = Number((balRes.data as { balance?: number } | null)?.balance ?? 0);
   const s = ((statsRes.data ?? [])[0] ?? {}) as { total_points?: number; rank?: number | null; approved?: number; pending?: number; rejected?: number };
   const campaigns = (campaignsRes.data ?? []) as (Campaign & { challenges: { count: number }[] })[];
   const firstName = ctx.profile?.full_name?.split(" ")[0];
@@ -56,6 +62,19 @@ export default async function EmployeeHomePage() {
         <StatTile label="Approved" value={s.approved ?? 0} icon={CheckCircle2} tone="green" />
         <StatTile label="Pending" value={s.pending ?? 0} icon={Clock} hint={s.rejected ? `${s.rejected} rejected` : undefined} />
       </div>
+
+      <div className="mb-6">
+        <AchievementsCard a={achievements} />
+      </div>
+
+      {balance > 0 ? (
+        <p className="text-muted-foreground mb-6 text-sm">
+          You have <span className="text-foreground font-semibold">{balance} points</span> to spend.{" "}
+          <Link href="/employee/store" className="text-primary font-semibold hover:underline">
+            Visit the points store
+          </Link>
+        </p>
+      ) : null}
 
       <Card>
         <CardHeader>

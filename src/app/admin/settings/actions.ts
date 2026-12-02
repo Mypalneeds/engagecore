@@ -81,3 +81,65 @@ export async function saveVerification(_prev: ActionState, formData: FormData): 
   revalidatePath("/admin/settings");
   return ok("Verification settings saved.");
 }
+
+export async function saveBranding(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await actionContext("organisation.manage");
+  if (!ctx) return fail("Only owners and administrators can change settings.");
+  const useColor = str(formData, "use_color") === "on";
+  const color = str(formData, "brand_color");
+  if (useColor && !/^#[0-9a-fA-F]{6}$/.test(color)) return fail("Choose a colour.");
+  const { error } = await ctx.supabase.from("organisations").update({ brand_color: useColor ? color.toLowerCase() : null }).eq("id", ctx.orgId);
+  if (error) return fail(dbMessage(error));
+  revalidatePath("/", "layout");
+  return ok(useColor ? "Brand colour saved." : "Using EngageCore colours.");
+}
+
+/** Called after the browser uploads the logo to Storage. The path must be inside this organisation's folder. */
+export async function setLogo(path: string | null): Promise<ActionState> {
+  const ctx = await actionContext("organisation.manage");
+  if (!ctx) return fail("Only owners and administrators can change settings.");
+  if (path !== null && !new RegExp(`^${ctx.orgId}/branding/[0-9a-f-]{36}\\.(png|jpg|webp)$`).test(path)) return fail("Invalid file.");
+  const { data: old } = await ctx.supabase.from("organisations").select("logo_path").eq("id", ctx.orgId).single();
+  const { error } = await ctx.supabase.from("organisations").update({ logo_path: path }).eq("id", ctx.orgId);
+  if (error) return fail(dbMessage(error));
+  if (old?.logo_path && old.logo_path !== path) await ctx.supabase.storage.from("campaign-media").remove([old.logo_path as string]);
+  revalidatePath("/", "layout");
+  return ok(path ? "Logo updated." : "Logo removed.");
+}
+
+export async function saveImpact(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await actionContext("organisation.manage");
+  if (!ctx) return fail("Only owners and administrators can change settings.");
+  const audience = int(formData, "avg_audience", 300);
+  const cpm = Number(str(formData, "cpm"));
+  const cpc = Number(str(formData, "cpc"));
+  if (audience < 1 || audience > 10_000_000) return fail("Followers per person must be at least 1.");
+  if (!Number.isFinite(cpm) || cpm < 0 || !Number.isFinite(cpc) || cpc < 0) return fail("Enter ad prices of 0 or more.");
+  const { error } = await ctx.supabase.from("organisations").update({ avg_audience: audience, cpm, cpc }).eq("id", ctx.orgId);
+  if (error) return fail(dbMessage(error));
+  revalidatePath("/admin/analytics");
+  revalidatePath("/admin/settings");
+  return ok("Impact assumptions saved.");
+}
+
+export async function saveIntegrations(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await actionContext("organisation.manage");
+  if (!ctx) return fail("Only owners and administrators can change settings.");
+  const { isSlackWebhook, isTeamsWebhook, sendToWebhooks } = await import("@/lib/engagement/integrations");
+  const slack = str(formData, "slack_webhook_url") || null;
+  const teams = str(formData, "teams_webhook_url") || null;
+  if (slack && !isSlackWebhook(slack)) return fail("That isn't a Slack incoming webhook URL (it starts with https://hooks.slack.com/services/).");
+  if (teams && !isTeamsWebhook(teams)) return fail("That isn't a Teams webhook or Workflows URL.");
+  const { error } = await ctx.supabase
+    .from("org_integrations")
+    .upsert({ organisation_id: ctx.orgId, slack_webhook_url: slack, teams_webhook_url: teams, updated_at: new Date().toISOString() });
+  if (error) return fail(dbMessage(error));
+  revalidatePath("/admin/settings");
+  if (str(formData, "test") === "1" && (slack || teams)) {
+    const res = await sendToWebhooks({ slack, teams }, { title: "EngageCore is connected", text: "You'll get new campaigns, winners and weekly results here.", path: "/admin" });
+    const failed = [slack && !res.slack ? "Slack" : null, teams && !res.teams ? "Teams" : null].filter(Boolean);
+    if (failed.length) return fail(`Saved, but the test message to ${failed.join(" and ")} didn't go through. Check the URL.`);
+    return ok("Saved and test message sent.");
+  }
+  return ok(slack || teams ? "Saved. Alerts will go to your channels." : "Channel alerts turned off.");
+}

@@ -40,6 +40,11 @@ export type Organisation = {
   ai_review_threshold: number;
   default_points: Partial<Record<EngagementActivity, number>>;
   click_points: number;
+  brand_color: string | null;
+  logo_path: string | null;
+  avg_audience: number;
+  cpm: number;
+  cpc: number;
   created_by: string | null;
   created_at: string;
   updated_at: string;
@@ -119,6 +124,7 @@ export type Campaign = {
   department_ids: string[];
   is_public: boolean;
   public_slug: string | null;
+  challenge_plan: ChallengePlanItem[];
   published_at: string | null;
   created_at: string;
 };
@@ -239,4 +245,90 @@ export type CampaignMedia = {
   caption: string | null;
   position: number;
   created_at: string;
+};
+
+export type ChallengePlanItem = { activity: EngagementActivity; points: number };
+
+export type CampaignCaption = {
+  id: string;
+  organisation_id: string;
+  campaign_id: string;
+  platform: SocialPlatform | null;
+  body: string;
+  hashtags: string | null;
+  created_at: string;
+};
+
+export type StoreItem = {
+  id: string;
+  organisation_id: string;
+  name: string;
+  description: string | null;
+  cost: number;
+  stock: number | null;
+  active: boolean;
+  created_at: string;
+};
+
+export type RedemptionStatus = "pending" | "approved" | "fulfilled" | "rejected";
+
+export type Redemption = {
+  id: string;
+  organisation_id: string;
+  item_id: string;
+  user_id: string;
+  item_name: string;
+  cost: number;
+  status: RedemptionStatus;
+  note: string | null;
+  decided_at: string | null;
+  created_at: string;
+};
+
+export type Battle = {
+  id: string;
+  title: string;
+  campaign_id: string | null;
+  starts_at: string;
+  ends_at: string;
+  a_id: string;
+  a_name: string;
+  a_members: number;
+  a_points: number;
+  b_id: string;
+  b_name: string;
+  b_members: number;
+  b_points: number;
+};
+
+export type Achievements = {
+  current_streak: number;
+  best_streak: number;
+  active_this_week: boolean;
+  approved: number;
+  platforms: number;
+  campaigns: number;
+  wins: number;
+  clicks: number;
+  month_rank: number | null;
+};
+
+export type WallItem =
+  | { kind: "shoutout"; id: string; at: string; pinned: boolean; author_id: string; author: string; recipient: string | null; message: string }
+  | { kind: "winner"; id: string; at: string; pinned: boolean; name: string; reward: string; position: number; campaign: string | null; campaign_id: string | null }
+  | { kind: "launch"; id: string; at: string; pinned: boolean; campaign: string; campaign_id: string };
+
+export type PeriodReport = {
+  from: string;
+  to: string;
+  organisation: string;
+  activities: Partial<Record<EngagementActivity, number>>;
+  submissions: number;
+  approved: number;
+  participants: number;
+  points: number;
+  clicks: number;
+  new_members: number;
+  top_members: { name: string; points: number }[];
+  top_campaigns: { id: string; title: string; approved: number }[];
 };

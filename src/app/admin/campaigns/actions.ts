@@ -4,10 +4,12 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { zonedDayToIso } from "@/lib/dates";
+import { notifyOrgChannels } from "@/lib/engagement/integrations";
+import { templateByKey } from "@/lib/engagement/templates";
 import { ACTIVITIES, CAMPAIGN_TYPES, PLATFORMS, REWARD_TYPES } from "@/lib/labels";
 import { actionContext } from "@/lib/server/org";
 import { dbMessage, fail, int, ok, optStr, str, uuid, type ActionState } from "@/lib/server/action";
-import type { CampaignStatus } from "@/types/database";
+import type { CampaignStatus, ChallengePlanItem, SocialPlatform } from "@/types/database";
 
 async function orgTimeZone(ctx: NonNullable<Awaited<ReturnType<typeof actionContext>>>) {
   const { data } = await ctx.supabase.from("organisations").select("time_zone").eq("id", ctx.orgId).single();
@@ -44,10 +46,36 @@ export async function createCampaign(_prev: ActionState, formData: FormData): Pr
   // The id is generated here instead of read back with RETURNING: the read-back is checked against the
   // SELECT policy, whose helper can't see a row inserted in the same statement, so Postgres rejects it.
   const id = crypto.randomUUID();
+  const template = templateByKey(str(formData, "template"));
   const { error } = await ctx.supabase
     .from("campaigns")
-    .insert({ id, ...f.values, organisation_id: ctx.orgId, created_by: ctx.userId });
+    .insert({ id, ...f.values, organisation_id: ctx.orgId, created_by: ctx.userId, challenge_plan: template?.plan ?? [] });
   if (error) return fail(dbMessage(error));
+
+  // Captions from the template and/or the AI writer, and the template's prize ladder.
+  const captions: { platform: SocialPlatform | null; body: string; hashtags: string | null }[] = [...(template?.captions ?? [])];
+  try {
+    const ai = JSON.parse(str(formData, "ai_captions") || "[]") as unknown;
+    if (Array.isArray(ai)) captions.push(...ai.slice(0, 6).map(cleanCaption).filter((c): c is NonNullable<typeof c> => c !== null));
+  } catch {
+    // ignore malformed hidden field
+  }
+  if (captions.length) {
+    await ctx.supabase.from("campaign_captions").insert(captions.map((c) => ({ ...c, organisation_id: ctx.orgId, campaign_id: id })));
+  }
+  if (template?.rewards.length) {
+    const { data: org } = await ctx.supabase.from("organisations").select("reward_currency").eq("id", ctx.orgId).single();
+    await ctx.supabase.from("rewards").insert(
+      template.rewards.map((r) => ({
+        organisation_id: ctx.orgId,
+        campaign_id: id,
+        name: r.name,
+        position: r.position,
+        reward_type: "recognition",
+        currency: (org?.reward_currency as string) || "NGN",
+      })),
+    );
+  }
   redirect(`/admin/campaigns/${id}`);
 }
 
@@ -70,8 +98,16 @@ export async function setCampaignStatus(_prev: ActionState, formData: FormData):
   const id = uuid(formData, "campaign_id");
   const status = str(formData, "status") as CampaignStatus;
   if (!ctx || !id || !STATUSES.includes(status)) return fail("Not allowed.");
+  const { data: before } = await ctx.supabase.from("campaigns").select("title, published_at").eq("id", id).single();
   const { error } = await ctx.supabase.rpc("set_campaign_status", { p_campaign: id, p_status: status });
   if (error) return fail(dbMessage(error));
+  if (status === "active" && before && !before.published_at) {
+    await notifyOrgChannels(ctx.orgId, {
+      title: `New campaign: ${before.title}`,
+      text: "A new campaign is live. Take part in the challenges and earn points.",
+      path: `/employee/campaigns/${id}`,
+    });
+  }
   revalidatePath(`/admin/campaigns/${id}`);
   revalidatePath("/admin/campaigns");
   return ok(status === "active" ? "Published. Employees have been notified." : "Status updated.");
@@ -108,7 +144,9 @@ export async function addPost(_prev: ActionState, formData: FormData): Promise<A
   };
   if (!hosts[platform].test(url.hostname)) return fail(`That doesn't look like a ${platform} link.`);
   const publishedOn = str(formData, "published_on");
+  const postId = crypto.randomUUID();
   const { error } = await ctx.supabase.from("campaign_posts").insert({
+    id: postId,
     organisation_id: ctx.orgId,
     campaign_id: campaignId,
     platform,
@@ -117,8 +155,22 @@ export async function addPost(_prev: ActionState, formData: FormData): Promise<A
     published_on: /^\d{4}-\d{2}-\d{2}$/.test(publishedOn) ? publishedOn : null,
   });
   if (error) return fail(error.code === "42501" ? "This campaign can no longer be edited." : dbMessage(error));
+  // Campaigns made from a template create their planned challenges for every new post.
+  const { data: camp } = await ctx.supabase.from("campaigns").select("challenge_plan").eq("id", campaignId).single();
+  const plan = ((camp?.challenge_plan ?? []) as ChallengePlanItem[]).filter((p) => (ACTIVITIES as string[]).includes(p.activity));
+  if (plan.length && str(formData, "apply_plan") !== "no") {
+    await ctx.supabase.from("challenges").insert(
+      plan.map((p) => ({
+        organisation_id: ctx.orgId,
+        campaign_id: campaignId,
+        post_id: postId,
+        activity: p.activity,
+        points: Math.max(0, Math.min(1000, Math.round(p.points))),
+      })),
+    );
+  }
   revalidatePath(`/admin/campaigns/${campaignId}`);
-  return ok("Post added. Now add the challenges for it.");
+  return ok(plan.length ? `Post added with ${plan.length} challenges from the template.` : "Post added. Now add the challenges for it.");
 }
 
 export async function deletePost(_prev: ActionState, formData: FormData): Promise<ActionState> {
@@ -220,6 +272,14 @@ export async function announceWinners(_prev: ActionState, formData: FormData): P
   const campaignId = uuid(formData, "campaign_id");
   if (!ctx || !campaignId) return fail("Not allowed.");
   const { data, error } = await ctx.supabase.rpc("announce_winners", { p_campaign: campaignId });
+  if (!error && data) {
+    const { data: camp } = await ctx.supabase.from("campaigns").select("title").eq("id", campaignId).single();
+    await notifyOrgChannels(ctx.orgId, {
+      title: `Winners announced: ${camp?.title ?? "campaign"}`,
+      text: `${data} winner${data === 1 ? "" : "s"} announced. Congratulations to everyone who took part!`,
+      path: "/employee/wall",
+    });
+  }
   if (error) return fail(dbMessage(error));
   revalidatePath(`/admin/campaigns/${campaignId}`);
   revalidatePath("/admin/rewards");
@@ -322,4 +382,40 @@ export async function setCampaignPublic(_prev: ActionState, formData: FormData):
   revalidatePath(`/admin/campaigns/${campaignId}`);
   revalidatePath("/admin/campaigns");
   return ok(makePublic ? "This campaign is now open to the public." : "This campaign is now staff only.");
+}
+
+// ---------------------------------------------------------------------------
+// Ready-to-post captions
+// ---------------------------------------------------------------------------
+function cleanCaption(raw: unknown): { platform: SocialPlatform | null; body: string; hashtags: string | null } | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  const body = typeof r.body === "string" ? r.body.trim().slice(0, 2200) : "";
+  if (body.length < 2) return null;
+  const platform = typeof r.platform === "string" && (PLATFORMS as string[]).includes(r.platform) ? (r.platform as SocialPlatform) : null;
+  const hashtags = typeof r.hashtags === "string" && r.hashtags.trim() ? r.hashtags.trim().slice(0, 500) : null;
+  return { platform, body, hashtags };
+}
+
+export async function addCaption(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await actionContext("campaigns.manage");
+  const campaignId = uuid(formData, "campaign_id");
+  if (!ctx || !campaignId) return fail("Not allowed.");
+  const caption = cleanCaption({ body: str(formData, "body"), hashtags: str(formData, "hashtags"), platform: str(formData, "platform") });
+  if (!caption) return fail("Write the caption first.");
+  const { error } = await ctx.supabase.from("campaign_captions").insert({ ...caption, organisation_id: ctx.orgId, campaign_id: campaignId });
+  if (error) return fail(error.code === "42501" ? "This campaign can no longer be edited." : dbMessage(error));
+  revalidatePath(`/admin/campaigns/${campaignId}`);
+  return ok("Caption added. Employees can copy it in one tap.");
+}
+
+export async function deleteCaption(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await actionContext("campaigns.manage");
+  const id = uuid(formData, "id");
+  const campaignId = uuid(formData, "campaign_id");
+  if (!ctx || !id || !campaignId) return fail("Not allowed.");
+  const { error } = await ctx.supabase.from("campaign_captions").delete().eq("id", id);
+  if (error) return fail(dbMessage(error));
+  revalidatePath(`/admin/campaigns/${campaignId}`);
+  return ok("Caption removed.");
 }

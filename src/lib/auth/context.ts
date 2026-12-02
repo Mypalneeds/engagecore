@@ -14,7 +14,7 @@ export const WORKSPACE_COOKIE = "ec_org";
 export type Membership = {
   role: OrgRole;
   status: MemberStatus;
-  organisation: Pick<Organisation, "id" | "name" | "slug" | "status">;
+  organisation: Pick<Organisation, "id" | "name" | "slug" | "status" | "brand_color" | "logo_path">;
 };
 
 export type SessionContext = {
@@ -40,7 +40,7 @@ export const getSessionContext = cache(async (): Promise<SessionContext | null> 
     supabase.from("platform_admins").select("user_id").eq("user_id", user.id).maybeSingle(),
     supabase
       .from("organisation_members")
-      .select("role, status, created_at, organisation:organisations!inner(id, name, slug, status)")
+      .select("role, status, created_at, organisation:organisations!inner(id, name, slug, status, brand_color, logo_path)")
       .eq("user_id", user.id)
       .order("created_at", { ascending: true }),
   ]);

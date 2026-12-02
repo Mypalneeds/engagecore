@@ -8,11 +8,12 @@ import { Field } from "@/components/common/bits";
 import { CampaignPreview, type InviteCampaign } from "@/components/common/campaign-preview";
 import { FormAlert } from "@/components/forms/form-field";
 import { buttonVariants } from "@/components/ui/button";
+import { brandStyle, brandingFrom } from "@/lib/engagement/branding";
 import { createClient } from "@/lib/supabase/server";
 
 import { joinPublic, signUpAndJoin } from "./actions";
 
-type PublicCampaign = InviteCampaign & { status: "active" | "paused" | "completed"; participants: number };
+type PublicCampaign = InviteCampaign & { status: "active" | "paused" | "completed"; participants: number; brand_color: string | null; logo_path: string | null };
 
 const loadCampaign = cache(async (slug: string): Promise<PublicCampaign | null> => {
   if (!/^[a-z0-9-]{3,80}$/.test(slug)) return null;
@@ -56,9 +57,14 @@ export default async function PublicCampaignPage({ params }: { params: Promise<{
     isMember = (count ?? 0) > 0;
   }
 
+  const brand = brandingFrom(c);
   return (
-    <div className="grid gap-8">
+    <div className="grid gap-8" style={brandStyle(brand.color)}>
       <div className="grid gap-2">
+        {brand.logoUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={brand.logoUrl} alt={c.organisation_name} className="mb-2 max-h-12 max-w-48 object-contain" />
+        ) : null}
         <p className="text-brand-orange text-sm font-bold tracking-widest uppercase">Open campaign</p>
         <h1 className="text-3xl font-bold">Take part with {c.organisation_name}</h1>
         <p className="text-muted-foreground">
