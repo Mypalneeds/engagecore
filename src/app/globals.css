@@ -155,3 +155,76 @@
     @apply font-display tracking-tight;
   }
 }
+
+/* ---------------------------------------------------------------------------
+ * Marketing motion. Everything here is decorative and switches off for people
+ * who prefer reduced motion.
+ * ------------------------------------------------------------------------- */
+@keyframes ec-float {
+  0%, 100% { transform: translateY(0) rotate(var(--ec-rot, 0deg)); }
+  50% { transform: translateY(-14px) rotate(var(--ec-rot, 0deg)); }
+}
+@keyframes ec-rise {
+  0% { transform: translateY(0) scale(0.6); opacity: 0; }
+  15% { opacity: 1; transform: translateY(-20px) scale(1); }
+  100% { transform: translateY(-260px) scale(1.1); opacity: 0; }
+}
+@keyframes ec-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@keyframes ec-gradient {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+@keyframes ec-scan {
+  0% { top: 0%; }
+  50% { top: calc(100% - 3px); }
+  100% { top: 0%; }
+}
+@keyframes ec-grow {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes ec-pop {
+  0% { opacity: 0; transform: translateY(12px) scale(0.95); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes ec-toast {
+  0%, 8% { opacity: 0; transform: translateY(10px) scale(0.96); }
+  14%, 40% { opacity: 1; transform: translateY(0) scale(1); }
+  46%, 100% { opacity: 0; transform: translateY(-8px) scale(0.98); }
+}
+@keyframes ec-blob {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33% { transform: translate(30px, -40px) scale(1.1); }
+  66% { transform: translate(-20px, 20px) scale(0.92); }
+}
+@keyframes ec-ping {
+  0% { transform: scale(1); opacity: 0.6; }
+  100% { transform: scale(2.2); opacity: 0; }
+}
+
+@utility animate-ec-float { animation: ec-float 6s ease-in-out infinite; }
+@utility animate-ec-rise { animation: ec-rise 4.5s ease-out infinite; }
+@utility animate-ec-marquee { animation: ec-marquee 30s linear infinite; }
+@utility animate-ec-gradient { background-size: 200% 200%; animation: ec-gradient 6s ease infinite; }
+@utility animate-ec-scan { animation: ec-scan 3.2s ease-in-out infinite; }
+@utility animate-ec-grow { transform-origin: left; animation: ec-grow 1.4s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@utility animate-ec-toast { animation: ec-toast 9s ease-in-out infinite; }
+@utility animate-ec-blob { animation: ec-blob 14s ease-in-out infinite; }
+@utility animate-ec-ping { animation: ec-ping 2s cubic-bezier(0, 0, 0.2, 1) infinite; }
+
+/* Scroll reveal (see components/marketing/reveal.tsx). */
+.ec-reveal { opacity: 0; transform: translateY(24px); transition: opacity 0.7s ease, transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.ec-reveal[data-shown="true"] { opacity: 1; transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-ec-float, .animate-ec-rise, .animate-ec-marquee, .animate-ec-gradient, .animate-ec-scan,
+  .animate-ec-grow, .animate-ec-toast, .animate-ec-blob, .animate-ec-ping {
+    animation: none !important;
+  }
+  .animate-ec-toast { opacity: 1; }
+  .animate-ec-rise { opacity: 0; }
+  .ec-reveal { opacity: 1; transform: none; transition: none; }
+}

@@ -1,29 +1,42 @@
 import Link from "next/link";
 
 import { Logo } from "@/components/brand/logo";
-import { Button } from "@/components/ui/button";
+import { MARKETING_LINKS } from "@/components/marketing/links";
+import { SiteHeader } from "@/components/marketing/site-header";
 
 export default function MarketingLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-svh flex-col">
-      <header className="sticky top-0 z-40 border-b bg-white/90 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-          <Logo priority />
-          <nav className="flex items-center gap-2">
-            <Button asChild variant="ghost" size="sm">
-              <Link href="/login">Sign in</Link>
-            </Button>
-            <Button asChild size="sm">
-              <Link href="/register">Get started</Link>
-            </Button>
-          </nav>
-        </div>
-      </header>
+      <SiteHeader logo={<Logo priority />} />
       <main className="flex-1">{children}</main>
-      <footer className="border-t">
-        <div className="text-muted-foreground mx-auto flex max-w-6xl flex-col gap-2 px-4 py-8 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <span>© {new Date().getFullYear()} EngageCore</span>
-          <span className="font-display text-foreground font-semibold">Engage. Compete. Get Recognised.</span>
+      <footer className="bg-brand-navy text-white">
+        <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-[1.4fr_1fr_1fr]">
+          <div>
+            <Logo surface="dark" />
+            <p className="mt-4 max-w-sm text-sm text-white/65">
+              EngageCore turns employee social media engagement into campaigns you can verify, measure and reward.
+            </p>
+            <p className="font-display text-brand-orange mt-5 text-sm font-bold">Engage. Compete. Get Recognised.</p>
+          </div>
+          <div>
+            <p className="text-sm font-bold tracking-wider text-white/50 uppercase">Product</p>
+            <ul className="mt-4 grid gap-2.5 text-sm">
+              {MARKETING_LINKS.map((l) => (
+                <li key={l.href}><Link href={l.href} className="text-white/80 hover:text-white">{l.label}</Link></li>
+              ))}
+            </ul>
+          </div>
+          <div>
+            <p className="text-sm font-bold tracking-wider text-white/50 uppercase">Get started</p>
+            <ul className="mt-4 grid gap-2.5 text-sm">
+              <li><Link href="/register" className="text-white/80 hover:text-white">Register your organisation</Link></li>
+              <li><Link href="/login" className="text-white/80 hover:text-white">Sign in</Link></li>
+              <li><Link href="/forgot-password" className="text-white/80 hover:text-white">Reset password</Link></li>
+            </ul>
+          </div>
+        </div>
+        <div className="border-t border-white/10">
+          <p className="mx-auto max-w-6xl px-4 py-6 text-xs text-white/50 sm:px-6">© {new Date().getFullYear()} EngageCore. All rights reserved.</p>
         </div>
       </footer>
     </div>
